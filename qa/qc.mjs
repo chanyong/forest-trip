@@ -1,9 +1,10 @@
 // 숲가자 오픈 전 통합 QC 자동 점검
 import { chromium, webkit, firefox } from 'playwright-core';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const BASE = process.argv[2] || 'http://localhost:4173';
-const OUT = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(OUT, { recursive: true });
+const OUT = fileURLToPath(new URL('./out/', import.meta.url)); fs.mkdirSync(OUT, { recursive: true });
 const axeSrc = fs.readFileSync(new URL('./node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 const issues = [];
 const log = (sev, area, where, msg) => { issues.push({ sev, area, where, msg }); console.log(`[${sev}] ${area} | ${where} | ${msg}`); };
@@ -26,6 +27,15 @@ const VP = {
   '폰 가로': { viewport: { width: 852, height: 393 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
 };
 const ENGINES = { chromium, webkit, firefox };
+
+// 점검이 GA4 방문으로 찍히지 않게 GA 로 가는 요청을 막는다(이슈 #48). 모든 컨텍스트에 적용하고, 막은 건수를 끝에 출력한다. abort 하면 콘솔 오류가 점검 결과에 섞이므로 빈 응답으로 대신한다.
+const GA_RE = /^https?:\/\/([^/]+\.)?(googletagmanager\.com|google-analytics\.com|analytics\.google\.com|stats\.g\.doubleclick\.net)\//i;
+const gaBlocked = {};
+async function newCtx(b, opts) {
+  const ctx = await b.newContext(opts);
+  await ctx.route((url) => GA_RE.test(url.href), (r) => { const h = new URL(r.request().url()).host; gaBlocked[h] = (gaBlocked[h] || 0) + 1; return /\/gtag\/js|\.js(\?|$)/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }) : r.fulfill({ status: 204 }); });
+  return ctx;
+}
 const MATRIX = process.env.QUICK
   ? [['chromium', ['PC 1440', 'iPhone 15']]]
   : [
@@ -84,7 +94,7 @@ async function pageChecks(p, eng, vpName, opt) {
 }
 
 async function interactionChecks(b) {
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' });
+  const ctx = await newCtx(b, { viewport: { width: 1440, height: 900 }, locale: 'ko-KR' });
   const p = await ctx.newPage();
   const W = 'chromium/PC 1440';
   await p.goto(`${BASE}/?sidos=1`, { waitUntil: 'networkidle' });
@@ -233,7 +243,7 @@ async function interactionChecks(b) {
 
   // 모바일 상세 팝업: 닫기 버튼과 Safe Area, 가로 모드
   for (const [name, o] of [['iPhone 15', VP['iPhone 15']], ['폰 가로', VP['폰 가로']]]) {
-    const c = await b.newContext({ ...o, locale: 'ko-KR' });
+    const c = await newCtx(b, { ...o, locale: 'ko-KR' });
     const q = await c.newPage();
     await q.goto(`${BASE}/?sidos=1`, { waitUntil: 'networkidle' });
     await q.locator('.ftable .fname').first().click();
@@ -249,7 +259,7 @@ const t0 = Date.now();
 for (const [eng, vps] of MATRIX) {
   const b = await ENGINES[eng].launch();
   for (const vp of vps) {
-    const ctx = await b.newContext({ ...VP[vp], locale: 'ko-KR' }).catch(async () => b.newContext({ ...VP[vp], isMobile: undefined, locale: 'ko-KR' }));
+    const ctx = await newCtx(b, { ...VP[vp], locale: 'ko-KR' }).catch(async () => newCtx(b, { ...VP[vp], isMobile: undefined, locale: 'ko-KR' }));
     const p = await ctx.newPage();
     try { await pageChecks(p, eng, vp, VP[vp]); } catch (e) { log('Critical', '기능', `${eng}/${vp}`, `점검 중 실패: ${e.message.slice(0, 200)}`); }
     await ctx.close();
@@ -259,4 +269,5 @@ for (const [eng, vps] of MATRIX) {
 }
 fs.writeFileSync(`${OUT}issues.json`, JSON.stringify(issues, null, 1));
 const by = issues.reduce((m, i) => ((m[i.sev] = (m[i.sev] || 0) + 1), m), {});
+console.log(`GA 요청 차단 ${Object.values(gaBlocked).reduce((a, n) => a + n, 0)}건`, JSON.stringify(gaBlocked));
 console.log(`\n완료 ${Math.round((Date.now() - t0) / 1000)}s`, JSON.stringify(by));
