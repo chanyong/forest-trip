@@ -567,3 +567,9 @@ main.wrap { padding-top: 20px; }
 .row-alert { height: 30px; margin-top: 6px; font-size: 12px; }
 .ftable td:last-child .row-alert { margin-top: 0; }
 @media (max-width: 640px) { .stat .n { white-space: normal; } .row-alert { min-height: 44px; } }
+
+/* 이슈 #52: 만실 화면의 근처 숙소 안내·광고 자리(자리 높이를 고정해 화면이 밀리지 않게) */
+.stay-ad { margin: 18px auto 0; max-width: 560px; padding-top: 14px; border-top: 1px solid var(--line, #ddd); font-size: 13px; }
+.stay-ad p { margin: 0 0 4px; }
+.stay-note { font-size: 11px; color: var(--ink-3); }
+.ad-slot { min-height: 100px; margin-top: 10px; }

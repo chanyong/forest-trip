@@ -7,6 +7,7 @@ import { alertFromFilters, narrowOptions, openAlerts } from './lib/alerts';
 import { useFavs } from './lib/favs';
 import { FilterBar } from './components/FilterBar';
 import { Summary } from './components/Summary';
+import { StayAd } from './components/StayAd';
 import { TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
@@ -286,6 +287,7 @@ export default function App() {
                   {!filters.wait && <button className="btn" onClick={() => set({ wait: true })}>대기 포함하기</button>}
                   <button className="btn primary" onClick={() => setFilters({ ...base, view: filters.view })}>조건 초기화</button>
                 </div>
+                <StayAd />
               </div>
             ) : <>
             {filters.view === 'table' && <TableView results={results} status={status} filters={filters} set={set} onOpen={openForest} favs={favs} toggleFav={toggleFav} fresh={fresh} onAlert={(fo) => askAlert('row', fo)} />}
