@@ -11,7 +11,7 @@ test('stayLink: 비었거나 https가 아니면 null, https면 주소 그대로'
 
 test('adClient: ca-pub-숫자 형식만 받는다', () => {
   for (const v of [undefined, '', 'pub-123', 'ca-pub-abc', 'ca-pub-12']) assert.equal(adClient(v), null);
-  assert.equal(adClient('ca-pub-1234567890123456'), '1234567890123456' && 'ca-pub-1234567890123456');
+  assert.equal(adClient('ca-pub-1234567890123456'), 'ca-pub-1234567890123456');
 });
 
 test('지금은 링크·게시자 ID가 없어서 ads.txt 가 없고, 안내 문구에 금지 표현이 없다', () => {

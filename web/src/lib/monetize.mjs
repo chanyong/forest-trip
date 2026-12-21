@@ -4,7 +4,7 @@
 //   VITE_ADSENSE_CLIENT     : 애드센스 게시자 ID(ca-pub-...). 비면 광고 자리는 아무것도 그리지 않는다.
 // ads.txt 는 게시자 ID를 받은 뒤 web/public/ads.txt 에 "google.com, pub-<숫자>, DIRECT, f08c47fec0942fa0" 한 줄로 만든다(그 전에는 파일을 두지 않는다).
 
-export const STAY_TEXT = '이 조건엔 빈자리가 없어요. 가까운 지역의 숙소도 함께 살펴보세요.';
+export const STAY_TEXT = '가까운 지역의 다른 숙소도 함께 살펴보세요.';
 export const AD_NOTICE = '광고·제휴 링크가 포함되어 있으며, 이용 시 운영자가 수수료를 받을 수 있습니다.';
 
 // 제휴 링크는 https 주소만 받는다. 비었거나 이상한 값이면 null(깨진 링크를 보이지 않기 위해).
