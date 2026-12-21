@@ -10,7 +10,7 @@ import { Summary } from './components/Summary';
 import { TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
-import { searchStep, trackSearch } from './lib/track.mjs';
+import { searchStep, trackAlertClick, trackSearch } from './lib/track.mjs';
 
 // 지도 라이브러리(maplibre)는 필요할 때만 불러온다
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })));
@@ -145,8 +145,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [notice]);
   const [narrow, setNarrow] = useState(false); // 범위가 넓을 때 좁힌 조건을 고르는 창
-  const askAlert = useCallback((fo?: Forest | null, patch?: Partial<Filters>) => {
+  const askAlert = useCallback((place: string, fo?: Forest | null, patch?: Partial<Filters>) => {
     if (!status || !filters) return;
+    trackAlertClick(place);
     const req = alertFromFilters(status, patch ? { ...filters, ...patch } : filters, favs, fo);
     if ('error' in req) { if (req.broad) setNarrow(true); else { setNarrow(false); setNotice(req.error); } return; }
     setNarrow(false);
@@ -269,8 +270,8 @@ export default function App() {
               조건에 맞는 휴양림 <b>{withHits.length}</b>곳 · 객실·날짜 <b>{withHits.reduce((n, r) => n + r.total, 0).toLocaleString()}</b>건
             </p>
             <div className="alert-bar">
-              <span>원하는 자리가 없나요? 지금 조건(지역·휴양림·날짜·시설)에 새 빈자리가 생기면 이메일로 알려 드려요.</span>
-              <button className="alert-btn" onClick={() => askAlert()}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>
+              <span>원하는 자리가 없나요? 지금 조건(지역·휴양림·날짜·시설)에 새 빈자리가 생기면 이메일로 알려 드려요. 알림은 빈자리 소식일 뿐 예약을 보장하지 않으며, 추첨·경쟁 예약은 확률입니다.</span>
+              <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>
             </div>
             {filters.mine && favs.size === 0 && (
               <p className="hint">아직 내 휴양림이 없습니다. 목록이나 상세 화면의 ☆를 눌러 자주 보는 휴양림을 추가하세요(이 브라우저에만 저장).</p>
@@ -281,13 +282,13 @@ export default function App() {
                 <p><b>조건에 맞는 빈자리가 없습니다.</b></p>
                 <p className="fsub">기간을 넓히거나, 지역·상세 조건을 줄이거나, '대기 포함'을 켜 보세요.</p>
                 <div className="empty-actions">
-                  <button className="btn" onClick={() => askAlert()}><span aria-hidden>🔔</span> 빈자리 나면 알림 받기</button>
+                  <button className="btn" onClick={() => askAlert('empty')}><span aria-hidden>🔔</span> 빈자리 나면 알림 받기</button>
                   {!filters.wait && <button className="btn" onClick={() => set({ wait: true })}>대기 포함하기</button>}
                   <button className="btn primary" onClick={() => setFilters({ ...base, view: filters.view })}>조건 초기화</button>
                 </div>
               </div>
             ) : <>
-            {filters.view === 'table' && <TableView results={results} status={status} filters={filters} set={set} onOpen={openForest} favs={favs} toggleFav={toggleFav} fresh={fresh} />}
+            {filters.view === 'table' && <TableView results={results} status={status} filters={filters} set={set} onOpen={openForest} favs={favs} toggleFav={toggleFav} fresh={fresh} onAlert={(fo) => askAlert('row', fo)} />}
             {filters.view === 'map' && (
               <Suspense fallback={<div className="panel loading">지도를 불러오는 중…</div>}>
                 <MapView results={results} status={status} filters={filters} origin={origin} onOpen={openForest} locate={locate} />
@@ -336,7 +337,7 @@ export default function App() {
       {forest && status && filters && (
         <Suspense fallback={null}>
           <ForestDrawer forest={forest} status={status} filters={filters} onClose={closeDrawer}
-            fav={favs.has(forest.id)} toggleFav={() => toggleFav(forest.id)} onAlert={() => askAlert(forest)} />
+            fav={favs.has(forest.id)} toggleFav={() => toggleFav(forest.id)} onAlert={() => askAlert('drawer', forest)} />
         </Suspense>
       )}
       {narrow && (
@@ -346,7 +347,7 @@ export default function App() {
             <p>아래 중 하나를 고르면 바로 알림 신청 창이 열려요.</p>
             <div className="narrow-opts">
               {narrowOptions(filters!).map((o) => (
-                <button key={o.label} className="btn" onClick={() => askAlert(null, o.patch)}>{o.label}</button>
+                <button key={o.label} className="btn" onClick={() => askAlert('narrow', null, o.patch)}>{o.label}</button>
               ))}
             </div>
             <button className="btn" onClick={() => setNarrow(false)}>닫기</button>
