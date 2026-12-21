@@ -5,6 +5,7 @@ import {
   naverPlaceUrl, rateOf, RESERVE_URL, statusLabel, statusShort, weekendPriceOf, type Filters, type Forest, type Status,
 } from '../lib/data';
 import { policyInfo } from '../lib/policy.mjs';
+import { hasUniqueData } from '../lib/forest-pages.mjs';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 
@@ -111,7 +112,8 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
             <a className="btn" href={naverPlaceUrl(f)} target="_blank" rel="noreferrer">네이버 리뷰·지도 ↗</a>
             <a className="btn" href={`https://map.kakao.com/?q=${encodeURIComponent(f.name)}`} target="_blank" rel="noreferrer">카카오맵</a>
             <button className="btn alert" onClick={onAlert}><span aria-hidden>🔔</span> 이 휴양림 빈자리 알림</button>
-            <a className="btn" href={`/forest/${encodeURIComponent(f.id)}`}>휴양림 페이지</a>
+            {/* 고유 데이터가 없는 휴양림은 정적 페이지가 없다(이슈 #51) */}
+            {hasUniqueData(f) && <a className="btn" href={`/forest/${encodeURIComponent(f.id)}`}>휴양림 페이지</a>}
           </div>
           {policy && (
             <div className="policy">

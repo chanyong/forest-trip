@@ -19,6 +19,7 @@ import { buildWeekendJson } from './weekend.mjs';
 import { loadHistory, trendSection } from './trend.mjs';
 import { computeStats, historySeries, insightsBody } from './insights.mjs';
 import { detailSection } from './forest-detail.mjs';
+import { splitForests } from '../src/lib/forest-pages.mjs';
 import { buildCuration } from './curation.mjs';
 import { buildReservationGuide } from './reservation.mjs';
 
@@ -298,7 +299,10 @@ const write = (rel, html) => {
 const stampLine = `<p class="stamp">마지막 갱신 ${esc(kstTime)} · 출처 숲나들e 월별 예약현황 · 1박 체크인 기준, 하루 여러 번 갱신</p>`;
 
 // ---- 2-2. 시즌 랜딩·허브 (이슈 #36): 페이지 내용은 curation.mjs, 여기서는 틀(page)에 끼워 쓴다 ----
-const forestUrl = (f) => `/forest/${encodeURIComponent(f.id)}`;
+// 고유 데이터가 없는 휴양림은 정적 페이지를 만들지 않는다(이슈 #51). 링크는 앱 화면(/?forest=)으로 잇는다.
+const { pages: pageForests, skipped: skippedForests } = splitForests(status.forests);
+const HAS_PAGE = new Set(pageForests.map((f) => f.id));
+const forestUrl = (f) => HAS_PAGE.has(f.id) ? `/forest/${encodeURIComponent(f.id)}` : `/?forest=${encodeURIComponent(f.id)}`;
 const cur = buildCuration({
   status, start, first, SITE, esc, kstTime, alertAttr, forestUrl,
   todayISO: generatedKST.slice(0, 10), mdw, md, dateOf: (i) => addDays(start, i), isWeekendStay,
@@ -322,7 +326,7 @@ for (const c of changes) {
 // 시설 안내 구역(이슈 #22)은 상위 30곳에만 붙인다(src/lib/top-forests.json). 표본 검수 통과 전 전체 공개 금지.
 const TOP = new Set(JSON.parse(fs.readFileSync(path.join(WEB, 'src/lib/top-forests.json'), 'utf8')).forests.map((x) => x.id));
 const urls = [];
-for (const f of status.forests) {
+for (const f of pageForests) {
   const reg = regionOf(f);
   const av = AV.get(f.id);
   const kinds = ['01', '02'].filter((k) => f.goods.some((g) => g.kind === k));
@@ -602,4 +606,4 @@ fs.writeFileSync(path.join(DIST, 'sitemap.xml'), sm);
 }
 
 const kb = (f) => (fs.statSync(path.join(DIST, f)).size / 1024).toFixed(0) + 'KB';
-console.log(`정적 생성: 알림 피드 ${feedItems.length}건(${kb('alerts-feed.json')}) · 휴양림 페이지 ${status.forests.length} · 랜딩 ${urls.length - status.forests.length - 1} · 시즌·허브 ${curUrls.length} · sitemap ${fixed.length + urls.length + curUrls.length}개 URL · llms.txt ${kb('llms.txt')}`);
+console.log(`정적 생성: 알림 피드 ${feedItems.length}건(${kb('alerts-feed.json')}) · 휴양림 페이지 ${pageForests.length} · 건너뜀 ${skippedForests.length}${skippedForests.length ? `(${skippedForests.map((f) => f.name).join(', ')}: 객실·예약 데이터 없음)` : ''} · 랜딩 ${urls.length - pageForests.length - 1} · 시즌·허브 ${curUrls.length} · sitemap ${fixed.length + urls.length + curUrls.length}개 URL · llms.txt ${kb('llms.txt')}`);
