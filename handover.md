@@ -1,6 +1,6 @@
 # 숲가자(supgaja.com) 인수인계
 
-최종 갱신: 2026-11-26
+최종 갱신: 2026-12-21
 다음 Claude Code 세션은 이 파일을 먼저 읽고 사이트 관리를 이어 간다. 세부 기술 설명은 `README.md`에 있다.
 
 ---
@@ -58,7 +58,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 - `crawl.mjs`는 `master`, `naver`, `prices` 파일을 읽어 `status.json`에 합친다. 합치는 값은 forest.naver, forest.booking(예약률), goods.pr(요금), forest.policy(예약 오픈 정책, 2026-10-30 추가)다.
 - **빌드 때 정적 생성**(`web/scripts/build-static.mjs`, `npm run build` 마지막 단계): 수집 봇의 data 커밋마다 Vercel 이 다시 빌드하므로 "수집 때마다" 새로 만들어진다. 저장소에는 커밋하지 않는다(dist 에만 생성).
   - `/alerts-feed.json` 빈자리 이메일 알림 피드(아래 '빈자리 이메일 알림' 장)
-  - `/forest/` 전체 목록, `/forest/<insttId>` 휴양림별 페이지 185개(날짜별 빈자리, 최근 새로 빈 자리, 예약 오픈 안내, 같은 지역 휴양림 링크, LodgingBusiness·BreadcrumbList JSON-LD)
+  - `/forest/` 전체 목록, `/forest/<insttId>` 휴양림별 페이지(고유 데이터가 있는 곳만: 객실·사이트와 수집된 날짜 상태가 있는 휴양림. 판단은 `web/scripts/forest-pages.mjs`. 객실 데이터가 없는 곳은 페이지·sitemap 없이 링크가 앱 화면 `/?forest=<id>`로 간다. 2026-12-21 기준 184곳, 용봉산 1곳 제외. 빌드 로그에 건너뜀 수와 이름이 찍힌다, 이슈 #51)(날짜별 빈자리, 최근 새로 빈 자리, 예약 오픈 안내, 같은 지역 휴양림 링크, LodgingBusiness·BreadcrumbList JSON-LD)
   - `/vacancy/<지역>/`, `/vacancy/<지역>/this-weekend/`, `/vacancy/<지역>/next-weekend/` 지역·시기 랜딩 29개(지역 slug: all, gyeonggi, gangwon, chungbuk, chungnam, jeonbuk, jeonnam, gyeongbuk, gyeongnam, jeju)
   - `/season/<시즌>/`(가을·겨울·연말연시·봄·여름 큐레이션 랜딩, 이슈 #36)와 `/hub/capital/`·`/hub/kids/`·`/hub/camping/`(수도권 근교 비교·가족(4~6인) 숙소 비교(주소는 /hub/kids/ 유지)·야영장 유형별 허브). 코드는 `web/scripts/curation.mjs`, 시즌 틀은 그 안의 `SEASONS` 배열(체크인 범위 from~to, 노출 구간 show, 시설 kinds, 한계 문구 limit). 노출 구간 밖이거나 수집 범위에 체크인 날짜가 없으면 페이지·sitemap·내부 링크가 모두 빠진다(수집 시각 기준이라 빌드 때마다 자동). 새 시즌은 `SEASONS`에 한 줄 추가. 반려견 허브는 공식 확인 출처가 없어 만들지 않았다
   - `/sitemap.xml`(위 페이지 포함 약 220개 URL, `public/sitemap.xml`은 대체용), `faq.html` 의 FAQPage JSON-LD(질문·답 원문에서 생성)
