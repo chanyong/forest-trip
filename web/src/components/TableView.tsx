@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addDaysISO, fmtDate, holidayName, isoOf, isRestDay, kindName, RECENT_HOURS, SORTS, type Filters, type ForestResult, type Fresh, type Status } from '../lib/data';
+import { addDaysISO, fmtDate, holidayName, isoOf, isRestDay, kindName, RECENT_HOURS, SORTS, type Filters, type Forest, type ForestResult, type Fresh, type Status } from '../lib/data';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 import { Price } from './Price';
@@ -13,6 +13,7 @@ interface Props {
   favs: Set<string>;
   toggleFav: (id: string) => void;
   fresh: { fresh: Fresh; latestAt: number } | null;
+  onAlert: (f: Forest) => void;
 }
 
 const PAGE = 30; // 첫 화면 DOM을 가볍게(더 보기로 30곳씩 추가)
@@ -35,7 +36,7 @@ export function DateChips({ idx, start, max = 10, isNew }: { idx: number[]; star
   );
 }
 
-export function TableView({ results, status, filters, set, onOpen, favs, toggleFav, fresh }: Props) {
+export function TableView({ results, status, filters, set, onOpen, favs, toggleFav, fresh, onAlert }: Props) {
   // 직전 수집 대비 새로 빈 자리(이번 수집에서 처음 예약가능으로 바뀐 객실·날짜)
   const newAt = (goodsId: string, i: number) => !!fresh && fresh.fresh.get(goodsId)?.get(i) === fresh.latestAt;
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -132,6 +133,9 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                 </td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                   {r.dist != null && <div className="fsub">{r.dist.toFixed(0)}km</div>}
+                  <button className="alert-btn row-alert" aria-label={`${f.name} 이 날짜 빈자리 알림 받기`} title="지금 고른 날짜·조건에 빈자리가 나면 이메일로 알려 드려요(예약 보장 아님)" onClick={() => onAlert(f)}>
+                    <span aria-hidden>🔔</span> 빈자리 알림
+                  </button>
                   {r.total > 0 && (
                     <button className="expand" aria-expanded={isOpen} aria-label={`${f.name} 객실별 날짜 ${isOpen ? '접기' : '보기'}`} onClick={() => setOpen((s) => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}>
                       {isOpen ? '접기' : '객실별'}

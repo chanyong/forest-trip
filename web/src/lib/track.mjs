@@ -17,6 +17,12 @@ export function track(name, params = {}) {
   } catch { /* 통계 오류는 무시 */ }
 }
 
+// 알림 버튼 클릭(이슈 #50): alert_click {place}. place 는 버튼 위치(bar·empty·row·drawer·narrow)만 보내고 휴양림·이메일 등은 보내지 않는다.
+// 신청 완료는 public/track.js 가 alert_signup 으로 따로 보낸다.
+export function trackAlertClick(place) {
+  track('alert_click', { place });
+}
+
 // 앱의 검색어가 바뀔 때마다 부른다. 주소로 들어온 처음 검색어(skip)만 건너뛰고, 사용자가 한 번 바꾸면 그 뒤로는 모두 보낸다.
 // skip: undefined(처음) → 처음 검색어 → null(바뀐 뒤). 다음 skip 과 보낼지(send)를 돌려준다.
 export function searchStep(skip, q) {

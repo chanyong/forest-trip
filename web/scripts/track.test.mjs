@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { cleanSearchTerm, searchStep, track, trackSearch } from '../src/lib/track.mjs';
+import { cleanSearchTerm, searchStep, track, trackAlertClick, trackSearch } from '../src/lib/track.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(WEB, rel), 'utf8');
@@ -393,4 +393,13 @@ test('index.html 이 config 앞에서 q 뺀 page_location 을 set 하고, config
 //   fails_when=index.html 의 referrer meta 가 빠지거나 전체 주소를 보내는 정책으로 바뀜; why_new=page_location 검사만 있었음; seam=none; no_claim=브라우저가 meta 정책을 적용하는지(배포 뒤 확인)
 test('index.html 은 referrer 로 출처만 보낸다(strict-origin)', () => {
   assert.match(read('index.html'), /<meta name="referrer" content="strict-origin" \/>/);
+});
+
+// Value: protects=알림 버튼 클릭이 alert_click {place} 로만 나가고 휴양림·이메일 같은 값은 실리지 않음; fails_when=이름이 바뀌거나 다른 값이 실림;
+//   why_new=이슈 #50 에서 결과 행에 버튼을 더하며 위치별 클릭을 세려고 추가; seam=none; no_claim=GA4 화면에 실제로 잡히는지
+test('알림 버튼 클릭은 alert_click {place} 만 보낸다', () => {
+  const sent = [];
+  globalThis.window = { gtag: (...a) => sent.push(a) };
+  try { trackAlertClick('row'); } finally { delete globalThis.window; }
+  assert.deepEqual(sent, [['event', 'alert_click', { place: 'row' }]]);
 });
