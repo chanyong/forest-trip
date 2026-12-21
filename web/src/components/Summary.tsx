@@ -41,7 +41,7 @@ export function Summary({ status, changes, onOpen }: Props) {
       <section className="summary" aria-label="요약">
         <div className="stat stat-static"><div className="k">수집 휴양림</div><div className="v">{status.forests.length}<small>곳</small></div></div>
         <div className="stat stat-static"><div className="k">객실·사이트</div><div className="v">{stats.goods.toLocaleString()}<small>개</small></div></div>
-        <div className="stat"><div className="k">예약가능 객실·날짜</div><div className="v">{stats.open.toLocaleString()}<small>건 · {status.days}일</small></div><div className="n">{status.days}일 = 오늘부터 가장 먼 예약 가능일까지 수집한 기간</div></div>
+        <div className="stat"><div className="k">예약가능 객실·날짜</div><div className="v">{stats.open.toLocaleString()}<small>건 · {status.days}일</small></div><div className="n">{status.days}일 = 오늘부터 가장 먼 예약 가능일까지 수집한 기간(최대 120일)</div></div>
         <div className="stat">
           <div className="k">이번 주말 {fmtDate(stats.fri, false)}~{fmtDate(addDaysISO(stats.fri, 1), false)} 체크인</div>
           <div className="v">{stats.weekend.toLocaleString()}<small>객실 · {stats.weekendForests}곳</small></div>
