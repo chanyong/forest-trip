@@ -19,7 +19,7 @@ import { buildWeekendJson } from './weekend.mjs';
 import { loadHistory, trendSection } from './trend.mjs';
 import { computeStats, historySeries, insightsBody } from './insights.mjs';
 import { detailSection } from './forest-detail.mjs';
-import { splitForests } from './forest-pages.mjs';
+import { splitForests } from '../src/lib/forest-pages.mjs';
 import { buildCuration } from './curation.mjs';
 import { buildReservationGuide } from './reservation.mjs';
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasUniqueData, splitForests } from './forest-pages.mjs';
+import { hasUniqueData, splitForests } from '../src/lib/forest-pages.mjs';
 
 const forest = (id, goods) => ({ id, name: id, goods });
 test('객실이 없으면 페이지를 만들지 않는다', () => {
