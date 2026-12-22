@@ -37,6 +37,15 @@
       ]
     },
     {
+      "source": "/live/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=900"
+        }
+      ]
+    },
+    {
       "source": "/alerts-feed.json",
       "headers": [
         {
@@ -99,6 +108,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/live/:file(status|changes|meta).json",
+      "destination": "https://raw.githubusercontent.com/chanyong/forest-trip/main/web/public/data/:file.json"
+    },
     {
       "source": "/about",
       "destination": "/about.html"

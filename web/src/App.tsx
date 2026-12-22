@@ -11,6 +11,7 @@ import { StayAd } from './components/StayAd';
 import { TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
+import { loadNewer } from './lib/live.mjs';
 import { searchStep, trackAlertClick, trackSearch } from './lib/track.mjs';
 
 // 지도 라이브러리(maplibre)는 필요할 때만 불러온다
@@ -75,6 +76,17 @@ export default function App() {
       const b = defaultFilters(isoOf(s.start), s.days, firstDataIdx(s));
       setBase(b);
       setFilters((f) => f ?? filtersFromURL(b));
+      // 배포본은 최대 12시간 늦을 수 있어, 먼저 보여 준 뒤 새 수집본이 있으면 바꿔 끼운다(이슈 #58)
+      loadNewer(s.generatedAt).then((n) => {
+        if (!n) return;
+        const nb = defaultFilters(isoOf(n.status.start), n.status.days, firstDataIdx(n.status));
+        setStatus(n.status);
+        setChanges(n.changes);
+        setMeta(n.meta);
+        setBase(nb);
+        // 사용자가 바꾸지 않은 기간만 새 기본값을 따른다
+        setFilters((f) => f && { ...f, from: f.from === b.from ? nb.from : f.from, to: f.to === b.to ? nb.to : f.to });
+      });
     }).catch((e) => setError(`데이터를 불러오지 못했습니다 (${e.message})`));
   }, []);
   useEffect(load, [load]);

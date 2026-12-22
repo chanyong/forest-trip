@@ -1,6 +1,6 @@
 # 숲가자(supgaja.com) 인수인계
 
-최종 갱신: 2026-12-21
+최종 갱신: 2026-12-22
 다음 Claude Code 세션은 이 파일을 먼저 읽고 사이트 관리를 이어 간다. 세부 기술 설명은 `README.md`에 있다.
 
 ---
@@ -47,7 +47,7 @@
 
 ```
 GitHub Actions (crawl.yml, 매시 확인 · 실제 하루 여러 번, 간격 4~8시간)
-  └─ node collector/crawl.mjs ─ 숲나들e 비로그인 API ─▶ web/public/data/{status,changes,meta}.json 커밋 ─▶ Vercel 배포 (데이터만 바뀐 커밋은 web/scripts/vercel-ignore.mjs가 12시간 구간(KST 06·18시)당 첫 커밋만 빌드)
+  └─ node collector/crawl.mjs ─ 숲나들e 비로그인 API ─▶ web/public/data/{status,changes,meta}.json 커밋 ─▶ Vercel 배포 (데이터만 바뀐 커밋은 web/scripts/vercel-ignore.mjs가 12시간 구간(KST 06·18시)당 첫 커밋만 빌드. 그 사이 새 자료는 앱이 /live/ 로 읽는다, #58)
 Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
   └─ collector/refresh-master.sh ─▶ data/master.json (휴양림 185곳 · 객실 7,464개, 좌표·주소)
 로컬 (월 1회, 수동)
@@ -140,6 +140,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 11-16 | (이번 PR) | 예약 오픈·추첨 일정 허브 `/reservation/`(이슈 #38, 관제 창 사실 검수 A안): 이번 달·다음 달 달력(국립 주말추첨 4일 신청 시작·9일 마감·10일 발표·15일 선착순, 공립·사립 월별 오픈일), 국립·공립·사립 구분표, 공립·사립 규칙별 묶음(`policy.mjs` 계산 재사용, 맞지 않는 곳은 확인 필요), 성수기 추첨 경쟁률 기록 2024~2026(경쟁률만 비교, 2024·2025 산림청 보도자료 기준, 2026 언론 보도 기준). 국립 평일 선착순은 11-16 대표 결정으로 수집 데이터 기준 단정 표기(`weekdayRule()`이 `policy.mjs` 계산값에서 문구 생성, 갈리면 최다 규칙+예외 수, 계산 불가면 확인 필요). 코드 `web/scripts/reservation.mjs`(경쟁률 기록·12월분 공지 사례는 그 안의 상수, 사례는 `validThrough` 뒤 자동으로 빠짐), 테스트 `reservation.test.mjs`. 푸터·sitemap·llms.txt·vercel rewrite 연결 |
 | 11-26 | (이번 PR) | Build CPU 절감(이슈 #46): vercel.json `ignoreCommand`로 `web/scripts/vercel-ignore.mjs`를 돌려, 바뀐 파일이 전부 `web/public/data/`·`data/history/`이고 마지막 성공 배포(`VERCEL_GIT_PREVIOUS_SHA`)와 같은 12시간 구간(KST 06·18시 경계)이면 건너뜀. 코드가 섞이거나 main이 아니거나 git 확인 실패면 항상 빌드. 11/3~11/25 실측 커밋 시각 시뮬레이션: 데이터 배포 3.4→2.05회/일, 평균 데이터 나이 3.9→6.6시간, 최대 15.7→18.9시간. 수집 지연 경고 `STALE_MIN` 360→840분(경고 시간 비중 21%→5%). 수집 cron·문구는 그대로. 배포 로그의 `[ignore]` 줄로 동작 확인 |
 | 12-22 | (이번 PR) | 이슈 #54: `curation.test.mjs` 날짜 의존 실패 수정(수집 데이터의 시작일만 기준일로 옮겨 검사, 경계일 18개 + 수집일 실제 데이터). 12월 하순에 겨울·연말연시 안내 문단 유사도가 0.51(기준 0.5)이던 제품 문제는 연말연시 문단 틀을 따로 두고 12/24·12/31 밤 자리 수를 더해 해소. 보기 탭 색 전환은 hover 때만(다크 전환 순간 대비 1.9 → qc Major 0), 터치 기기 `.faq-link` 44px |
+| 12-22 | (이번 PR) | 이슈 #58 ㉠ 수집·새 자료: 첫 연결이 시간 초과·5xx 면 15·60·180초 뒤 다시 시도(최대 4번, `collector/session.mjs`, 403·429·구조 변경은 바로 실패). 앱은 배포 데이터를 먼저 보여 준 뒤 `/live/{meta,status,changes}.json`(vercel.json rewrite → 저장소 main 의 최신 파일)이 더 새 것이면 바꿔 끼운다(`web/src/lib/live.mjs`). 배포 횟수(#46)와 수집 주기는 그대로. 정적 페이지와 알림 피드는 여전히 배포 시각 기준 |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.

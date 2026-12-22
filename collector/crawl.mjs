@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bookingStats, weekendMask } from './stats.mjs';
 import { writeHistory } from './history.mjs';
+import { Session } from './session.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MASTER = path.join(ROOT, 'data/master.json');
@@ -15,8 +16,6 @@ const NAVER = path.join(ROOT, 'data/naver.json'); // collector/naver-reviews.mjs
 const PRICES = path.join(ROOT, 'data/prices.json'); // collector/prices.mjs가 만든 객실 요금
 const OUT_DIR = path.join(ROOT, 'web/public/data');
 const HISTORY_DIR = path.join(ROOT, 'data/history'); // 빈자리 추이(하루 1파일, 90일 보관)
-const BASE = 'https://www.foresttrip.go.kr';
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const BATCH = 5; // 서버가 요청당 객실 5개까지만 응답
 const CONCURRENCY = Number(process.env.CONCURRENCY || 2);
 const DELAY_MS = Number(process.env.DELAY_MS || 350);
@@ -36,54 +35,6 @@ const addDays = (s, n) => {
 const diffDays = (a, b) =>
   Math.round((Date.UTC(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8)) -
     Date.UTC(+a.slice(0, 4), +a.slice(4, 6) - 1, +a.slice(6, 8))) / 864e5);
-
-// ---- 세션 (쿠키 + CSRF) ----
-class Session {
-  cookies = new Map();
-  token = null;
-  cookieHeader() { return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '); }
-  absorb(res) {
-    for (const c of res.headers.getSetCookie?.() || []) {
-      const [kv] = c.split(';');
-      const i = kv.indexOf('=');
-      this.cookies.set(kv.slice(0, i).trim(), kv.slice(i + 1).trim());
-    }
-  }
-  async init() {
-    this.cookies.clear();
-    const res = await fetch(`${BASE}/main.do?hmpgId=FRIP`, { headers: { 'User-Agent': UA } });
-    this.absorb(res);
-    const html = await res.text();
-    this.token = html.match(/_csrf=([0-9a-f-]{36})/)?.[1];
-    if (!this.token) throw new Error('CSRF 토큰을 찾지 못함 (사이트 구조 변경 가능)');
-  }
-  async post(url, body, attempt = 0) {
-    try {
-      const res = await fetch(BASE + url, {
-        method: 'POST',
-        headers: {
-          'User-Agent': UA,
-          'Content-Type': 'application/json; charset=UTF-8',
-          'X-Ajax-call': 'true',
-          'X-CSRF-TOKEN': this.token,
-          Referer: `${BASE}/rep/or/sssn/monthRsrvtStatus.do?hmpgId=FRIP&menuId=001004`,
-          Cookie: this.cookieHeader(),
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(30000),
-      });
-      this.absorb(res);
-      const text = await res.text();
-      if (res.status === 403 && attempt < 2) { await this.init(); return this.post(url, body, attempt + 1); }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return JSON.parse(text);
-    } catch (e) {
-      if (attempt >= 3) throw e;
-      await sleep(2000 * 2 ** attempt);
-      return this.post(url, body, attempt + 1);
-    }
-  }
-}
 
 // ---- 상태 인코딩: 날짜당 1글자 ----
 // A 예약가능 · 1~9 대기(다음 대기 순번) · F 완료 · C 휴무 · R 공사/점검 · P 추첨·우선예약 · . 기간 밖/정보 없음
