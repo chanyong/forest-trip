@@ -132,14 +132,26 @@ ${rows.join('\n')}
     const top = rows[0];
     const priced = rows.filter((r) => r.price[1]).sort((a, b) => a.price[1] - b.price[1] || a.f.name.localeCompare(b.f.name, 'ko'));
     const cheapest = priced[0];
-    const guide = [
+    // 연말연시 날짜는 겨울 범위 안에 들어 있어 같은 문장 틀을 쓰면 두 문단이 거의 같아진다(이슈 #54). 틀을 따로 두고 12/24·12/31 밤 값을 더한다.
+    const openOn = (iso) => rows.filter((r) => r.goods.some((g) => g.s[idxOf(iso)] === 'A')).length;
+    const eves = [`${win.from.slice(0, 4)}-12-24`, `${win.from.slice(0, 4)}-12-31`].filter((d) => d >= from && d <= to);
+    const yearEndGuide = () => [
+      `${c.md(from)}~${c.md(to)} 밤만 따로 세면 숙소가 남은 휴양림은 ${rows.length}곳, 빈 객실은 날짜별 합계 ${num(totalN)}건입니다.`,
+      eves.length ? `${eves.map((d) => `${c.md(d)} 밤에 자리가 있는 곳은 ${openOn(d)}곳`).join(', ')}입니다.` : '',
+      `이 기간에 자리가 가장 넉넉한 휴양림은 ${top.f.name}(${top.t.days}일에 걸쳐 ${num(top.t.n)}건)입니다.`,
+      weekendForests ? `다음 날이 쉬는 날인 밤에도 예약할 수 있는 휴양림은 ${weekendForests}곳입니다.` : '다음 날이 쉬는 날인 밤은 남은 자리가 없습니다.',
+      cheapest ? `숙소 요금(비수기 주말)은 ${cheapest.f.name}의 ${won(cheapest.price[1])}부터 확인됩니다.` : '',
+      `지역별로 보면 ${regions.slice(0, 3).map(([n, o]) => `${n} ${o.forests}곳`).join(', ')}이 앞쪽입니다.`,
+      to < win.to ? `아직 ${c.md(lastISO)}까지만 수집돼 이후 날짜는 빠져 있습니다.` : '',
+    ];
+    const guide = (s.slug === 'year-end' ? yearEndGuide() : [
       `${c.md(from)}~${c.md(to)} 체크인(${s.scope}) ${kindTxt} 가운데 숲나들e에 예약가능으로 나온 곳은 휴양림 ${rows.length}곳, 객실·날짜 ${num(totalN)}건입니다.`,
       `빈자리 건수가 가장 많은 곳은 ${top.f.name}(${num(top.t.n)}건, ${top.t.days}일)입니다.`,
       weekendForests ? `금·토·연휴 전날 체크인 빈자리가 있는 곳은 ${weekendForests}곳입니다.` : '이 기간에는 금·토·연휴 전날 체크인 빈자리가 있는 곳이 없습니다.',
       cheapest ? `표시된 ${KIND_NAME[s.kinds[0]]} 비수기 주말 요금 중 가장 낮은 값은 ${cheapest.f.name}의 ${won(cheapest.price[1])}입니다.` : '',
       `빈자리가 있는 휴양림 수는 ${regions.slice(0, 3).map(([n, o]) => `${n} ${o.forests}곳`).join(', ')} 순으로 많습니다.`,
       to < win.to ? `수집 범위가 ${c.md(lastISO)}까지라 그 뒤 날짜는 포함하지 않았습니다.` : '',
-    ].filter(Boolean).join(' ');
+    ]).filter(Boolean).join(' ');
     const urlPath = `/season/${s.slug}/`;
     const shown = rows.slice(0, 40);
     const appQs = new URLSearchParams({ from, to, ...(s.kinds.length === 1 ? { kinds: s.kinds[0] } : {}) }).toString();
