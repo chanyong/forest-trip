@@ -171,7 +171,7 @@ a { color: var(--brand); }
   --c: var(--brand);
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   border: 1px solid transparent; border-radius: 9px; background: none; padding: 8px 14px;
-  font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s;
+  font-weight: 600; color: var(--ink-2); white-space: nowrap;
 }
 .tabs button.v-map { --c: var(--sat); }
 .tabs button.v-calendar { --c: var(--wait); }
@@ -181,7 +181,8 @@ a { color: var(--brand); }
   color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent);
 }
 .tabs .tab-ico svg { width: 16px; height: 16px; }
-.tabs button:hover { background: color-mix(in srgb, var(--c) 8%, var(--surface)); color: var(--ink); }
+/* 전환 효과는 hover 때만: 평소에 두면 라이트↔다크 전환 순간 옛 글자색이 새 배경 위에 남는다(대비 1.9, 이슈 #54) */
+.tabs button:hover { background: color-mix(in srgb, var(--c) 8%, var(--surface)); color: var(--ink); transition: background .15s, color .15s; }
 .tabs button[aria-selected='true'] {
   background: var(--surface); color: var(--c); border-color: color-mix(in srgb, var(--c) 45%, transparent);
   box-shadow: 0 1px 2px rgba(20, 30, 25, .08), inset 0 -3px 0 var(--c);
@@ -495,7 +496,7 @@ footer { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
 
 /* 터치 기기: 터치 영역 44px 이상 */
 @media (pointer: coarse) {
-  .chip, .dd-btn, .field, .btn, .expand, .icon-btn, .link-btn, .dd-foot button { min-height: 44px; }
+  .chip, .dd-btn, .field, .btn, .expand, .icon-btn, .link-btn, .dd-foot button, .faq-link { min-height: 44px; }
   .chip { height: 44px; }
   .icon-btn { width: 44px; height: 44px; }
   .rv { min-height: 44px; }

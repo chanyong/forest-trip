@@ -6,7 +6,7 @@ import { buildCuration, resolveSeason, recentlyEnded, SEASONS, fourPrices, campG
 import { pairwise } from './similarity.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-const status = JSON.parse(read('public/data/status.json'));
+const collected = JSON.parse(read('public/data/status.json'));
 const HOLIDAYS = JSON.parse(read('src/lib/holidays.json'));
 const SITE = 'https://supgaja.com';
 
@@ -16,13 +16,15 @@ const addDays = (iso, n) => new Date(toUTC(iso) + n * 864e5).toISOString().slice
 const dow = (iso) => new Date(toUTC(iso)).getUTCDay();
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const isRest = (iso) => dow(iso) === 0 || dow(iso) === 6 || !!HOLIDAYS[iso];
-const start = isoOf(status.start);
-const kstDay = new Date(Date.parse(status.generatedAt) + 9 * 3600e3).toISOString().slice(0, 10);
-let first = 0;
-outer: for (let i = 0; i < status.days; i++) for (const f of status.forests) for (const g of f.goods) if (g.s[i] && g.s[i] !== '.') { first = i; break outer; }
+const collectedDay = new Date(Date.parse(collected.generatedAt) + 9 * 3600e3).toISOString().slice(0, 10);
+// 수집 데이터는 몇 시간마다 바뀌고 계절 페이지는 날짜에 따라 생기고 없어진다. 날짜에 기대는 단언은 수집 데이터의 시작일만 기준일로 옮겨서 본다(이슈 #54).
+const rebase = (iso) => ({ ...collected, start: iso.replaceAll('-', '') });
+const REF_DAY = '2026-11-15';
+const status = rebase(REF_DAY);
+const firstOf = (st) => { for (let i = 0; i < st.days; i++) for (const f of st.forests) for (const g of f.goods) if (g.s[i] && g.s[i] !== '.') return i; return 0; };
 
-const ctxFor = (todayISO) => ({
-  status, start, first, SITE, todayISO, kstTime: '11/15 15:40',
+const ctxFor = (todayISO, st = status, start = isoOf(st.start)) => ({
+  status: st, start, first: firstOf(st), SITE, todayISO, kstTime: '11/15 15:40',
   esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
   alertAttr: (o) => JSON.stringify({ site: 'supgaja.com', ...o }).replace(/"/g, '&quot;'),
   forestUrl: (f) => `/forest/${encodeURIComponent(f.id)}`,
@@ -31,7 +33,9 @@ const ctxFor = (todayISO) => ({
   dateOf: (i) => addDays(start, i), isWeekendStay: (iso) => isRest(addDays(iso, 1)),
   regionName: (c) => ({ 1: '경기·서울·인천', 2: '강원' }[c]),
 });
-const cur = buildCuration(ctxFor(kstDay));
+const cur = buildCuration(ctxFor(REF_DAY));
+const seasonSlugs = (cu) => cu.pages.filter((p) => p.kind === 'season').map((p) => p.slug).sort();
+const seasonSimilarity = (cu) => pairwise(cu.pages.filter((p) => p.kind === 'season').map((p) => ({ id: p.slug, text: p.guide })));
 const bySlug = (cu, k) => cu.pages.find((p) => p.slug === k);
 const textOf = (p) => p.body.replace(/<[^>]+>/g, ' ');
 
@@ -51,7 +55,7 @@ test('resolveSeason: 노출 구간 안이면 체크인 범위, 밖이면 null(�
   assert.ok(resolveSeason(get('spring'), '2027-02-25'), '봄은 2월 말부터 노출');
 });
 
-test('지금 데이터: 가을·겨울·연말연시 랜딩과 허브 3개가 생기고 봄·여름·반려견은 없다', () => {
+test('11월 중순 기준: 가을·겨울·연말연시 랜딩과 허브 3개가 생기고 봄·여름·반려견은 없다', () => {
   assert.deepEqual(cur.pages.filter((p) => p.kind === 'season').map((p) => p.slug).sort(), ['autumn', 'winter', 'year-end']);
   assert.deepEqual(cur.pages.filter((p) => p.kind === 'hub').map((p) => p.slug).sort(), ['camping', 'capital', 'kids']);
   assert.ok(!bySlug(cur, 'pet') && !cur.pages.some((p) => /반려/.test(p.title + p.name)), '공식 확인된 출처가 없어 반려견 허브는 만들지 않는다');
@@ -85,7 +89,7 @@ test('시즌 랜딩: 빈자리 표·요금 4값·지역 표·출처와 확인일
     assert.match(p.body, /성수기<\/span> /);
     assert.match(p.body, /<h2>지역별 빈자리<\/h2>/);
     assert.match(p.body, /출처: 숲나들e/);
-    assert.match(p.body, new RegExp(`확인일 ${kstDay}`));
+    assert.match(p.body, new RegExp(`확인일 ${REF_DAY}`));
     assert.match(p.body, /data-alert=/);
     assert.ok(p.jsonld.some((x) => x['@type'] === 'BreadcrumbList') && p.jsonld.some((x) => x['@type'] === 'CollectionPage' && x.mainEntity['@type'] === 'ItemList'));
   }
@@ -154,6 +158,7 @@ test('연결: 칩 내비는 모든 페이지에, 휴양림 관련 링크는 실�
 
 test('build-static·llms·vercel.json·FAQ 가 새 페이지를 연결한다', () => {
   const b = read('scripts/build-static.mjs');
+  const live = buildCuration(ctxFor(collectedDay, collected)); // dist 는 수집일 기준으로 만든다
   assert.match(b, /buildCuration/);
   assert.match(b, /\[\.\.\.fixed, \.\.\.urls, \.\.\.curUrls\]/, 'sitemap');
   assert.match(b, /guides: cur\.pages\.map/, 'llms.txt');
@@ -166,7 +171,7 @@ test('build-static·llms·vercel.json·FAQ 가 새 페이지를 연결한다', (
   for (const h of ['/hub/capital/', '/hub/kids/', '/hub/camping/']) assert.ok(faq.includes(`href="${h}"`), h);
   if (!existsSync(new URL('../dist/sitemap.xml', import.meta.url))) return;
   const sm = read('dist/sitemap.xml'), llms = read('dist/llms.txt');
-  for (const p of cur.pages) {
+  for (const p of live.pages) {
     assert.ok(sm.includes(`<loc>${SITE}${p.urlPath}</loc>`), `sitemap ${p.urlPath}`);
     assert.ok(llms.includes(`${SITE}${p.urlPath}`), `llms ${p.urlPath}`);
     assert.ok(existsSync(new URL(`../dist${p.urlPath}index.html`, import.meta.url)), `dist ${p.urlPath}`);
@@ -176,7 +181,7 @@ test('build-static·llms·vercel.json·FAQ 가 새 페이지를 연결한다', (
 // Value: protects=데이터가 비어도 정적 생성이 멈추지 않음; fails_when=정원 4~6인 객실·수도권 휴양림이 없을 때 topRow 접근으로 빌드 중단; why_new=리뷰 지적; seam=none; no_claim=실제 데이터 분포
 test('정원 4~6인 객실이나 수도권 휴양림이 없으면 해당 허브만 빠지고 빌드는 계속된다', () => {
   const forests = status.forests.filter((f) => f.sido !== '1').map((f) => ({ ...f, goods: f.goods.filter((g) => !(g.kind === '01' && g.cap >= 4 && g.cap <= 6)) }));
-  const cu = buildCuration({ ...ctxFor(kstDay), status: { ...status, forests } });
+  const cu = buildCuration({ ...ctxFor(REF_DAY), status: { ...status, forests } });
   assert.ok(!bySlug(cu, 'kids') && !bySlug(cu, 'capital'));
   assert.ok(bySlug(cu, 'camping'));
 });
@@ -218,7 +223,7 @@ test('이슈 #40: 야영장 묶음: 캐라반·카라반 구분, 바비큐장·�
   assert.equal(campGroupOf({ cls: '가족바비큐장(입실 당일 저녁 이용)' }).slug, 'extra');
   assert.equal(campGroupOf({ cls: '오두막' }).slug, 'extra');
   assert.equal(campGroupOf({ cls: '캠핑하우스' }).slug, 'glamping');
-  const noCamp = buildCuration({ ...ctxFor(kstDay), status: { ...status, forests: status.forests.map((f) => ({ ...f, goods: f.goods.filter((g) => g.kind !== '02') })) } });
+  const noCamp = buildCuration({ ...ctxFor(REF_DAY), status: { ...status, forests: status.forests.map((f) => ({ ...f, goods: f.goods.filter((g) => g.kind !== '02') })) } });
   assert.ok(!bySlug(noCamp, 'camping') && bySlug(noCamp, 'kids'));
 });
 
@@ -234,4 +239,35 @@ test('이슈 #40: 가을 노출이 끝난 뒤에도 주소는 404 가 아니라 
   assert.ok(!cur.expired.some((p) => p.slug === 'autumn'), '노출 중에는 종료 안내가 없다');
   assert.equal(recentlyEnded(SEASONS.find((s) => s.slug === 'autumn'), '2027-02-10'), false, '60일 뒤에는 남기지 않음');
   assert.match(read('scripts/build-static.mjs'), /for \(const p of cur\.expired\)[\s\S]*noindex/);
+});
+
+// Value: protects=연중 어느 날짜든 시즌 페이지 구성과 문단 중복 기준 유지; fails_when=월말·연말·해 넘김 경계에서 페이지가 빠지거나 더 생기고, 겨울·연말연시 문단이 겹침; why_new=이슈 #54 날짜 의존 실패; seam=none; no_claim=그날의 실제 빈자리
+test('기준일을 월말·연말·해 넘김 경계로 옮겨도 시즌 구성이 맞고 문단 유사도가 0.5 미만이다', () => {
+  const cases = {
+    '2026-09-14': [], '2026-09-15': ['autumn'], '2026-10-31': ['autumn'], '2026-11-01': ['autumn', 'winter'], '2026-11-20': ['autumn', 'winter', 'year-end'],
+    '2026-11-21': ['winter', 'year-end'], '2026-11-30': ['winter', 'year-end'], '2026-12-22': ['winter', 'year-end'], '2026-12-24': ['winter', 'year-end'],
+    '2026-12-31': ['winter', 'year-end'], '2027-01-01': ['winter', 'year-end'], '2027-01-03': ['winter', 'year-end'], '2027-01-04': ['winter'],
+    '2027-02-20': ['spring', 'winter'], '2027-02-28': ['spring'], '2027-05-21': [], '2027-06-30': ['summer'], '2028-02-29': ['spring'],
+  };
+  for (const [day, slugs] of Object.entries(cases)) {
+    const cu = buildCuration(ctxFor(day, rebase(day)));
+    assert.deepEqual(seasonSlugs(cu), slugs, day);
+    const r = seasonSimilarity(cu);
+    assert.ok(r.max < 0.5, `${day}: 최대 ${r.max.toFixed(2)} (${r.pair})`);
+  }
+});
+
+test('수집일 기준 실제 데이터: 노출 구간인 시즌만 만들고 문단 유사도가 0.5 미만이다', () => {
+  const live = buildCuration(ctxFor(collectedDay, collected));
+  for (const p of live.pages.filter((x) => x.kind === 'season')) assert.ok(resolveSeason(SEASONS.find((s) => s.slug === p.slug), collectedDay), p.slug);
+  const r = seasonSimilarity(live);
+  assert.ok(r.max < 0.5, `최대 ${r.max.toFixed(2)} (${r.pair})`);
+});
+
+test('연말연시 문단: 12/24·12/31 밤 자리 수를 적고, 지난 날짜는 뺀다', () => {
+  const guide = (day) => bySlug(buildCuration(ctxFor(day, rebase(day))), 'year-end').guide;
+  assert.match(guide('2026-12-22'), /12\/24 밤에 자리가 있는 곳은 \d+곳, 12\/31 밤에 자리가 있는 곳은 \d+곳/);
+  assert.doesNotMatch(guide('2026-12-26'), /12\/24 밤/);
+  assert.match(guide('2026-12-26'), /12\/31 밤/);
+  assert.doesNotMatch(guide('2027-01-02'), /밤에 자리가 있는 곳은/);
 });
