@@ -22,11 +22,12 @@ import { detailSection } from './forest-detail.mjs';
 import { splitForests } from '../src/lib/forest-pages.mjs';
 import { buildCuration } from './curation.mjs';
 import { buildReservationGuide } from './reservation.mjs';
+import { trimPast } from '../src/lib/past.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(WEB, 'dist');
 const SITE = 'https://supgaja.com';
-const status = JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/status.json'), 'utf8'));
+const status = trimPast(JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/status.json'), 'utf8')));
 let changes = [];
 try { changes = JSON.parse(fs.readFileSync(path.join(WEB, 'public/data/changes.json'), 'utf8')).items || []; } catch { /* 없으면 빈 목록 */ }
 const HISTORY = loadHistory(path.join(WEB, '../data/history')); // 빈자리 추이(수집기가 하루 1파일씩 쌓음)
@@ -48,6 +49,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmtWon = (n) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만원` : `${n.toLocaleString()}원`);
 
 const start = isoOf(status.start);
+// 배포 뒤 자정이 지나면 정적 페이지에 어제 날짜가 남으므로, 날짜 줄(data-d)은 화면에서 한 번 더 숨긴다(이슈 #58)
+const HIDE_PAST_JS = `<script>(function(){var t=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);document.querySelectorAll('[data-d]').forEach(function(e){if(e.getAttribute('data-d')<t)e.hidden=true})})()</script>`;
 const generatedAt = status.generatedAt;
 // 빌드 환경의 ICU 에 따라 toLocaleString 결과가 달라지므로(예: 'PM') 직접 KST 로 만든다
 const kstFmt = (iso) => { const k = new Date(Date.parse(iso) + 9 * 3600e3).toISOString(); return `${+k.slice(5, 7)}/${+k.slice(8, 10)} ${k.slice(11, 16)}`; };
@@ -270,6 +273,7 @@ ${ALERT_JS}
 <main>
 ${body}
 </main>
+${HIDE_PAST_JS}
 <footer>
   <p>숲가자는 숲나들e(foresttrip.go.kr)에 공개된 월별 예약현황을 하루 여러 번 모아 보여 주는 <b>비공식 참고용</b> 서비스입니다. 실제 예약 가능 여부는 수집 이후 바뀌었을 수 있으니 예약·결제는 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e</a>에서 확인하세요.</p>
   <nav aria-label="사이트 링크"><a href="/">빈자리 찾기</a><a href="/forest/">휴양림 전체 목록</a><a href="/vacancy/all/this-weekend/">이번 주말 빈자리</a><a href="/reservation/">예약 오픈·추첨 일정</a><a href="/about">소개</a><a href="/faq.html">자주 묻는 질문</a><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/network">운영자의 다른 서비스</a></nav>
@@ -346,7 +350,7 @@ for (const f of pageForests) {
       const n = av[k]?.get(i)?.length || 0;
       return `<td>${n ? `<span class="num">${n}</span>${k === '01' ? '실' : '곳'}${newNow.has(`${k}:${iso}`) ? '<span class="new">NEW</span>' : ''}` : '<span class="fsub">-</span>'}</td>`;
     }).join('');
-    return `<tr><td><span class="${isWeekendStay(iso) ? 'rest' : ''}">${mdw(iso)}</span>${HOLIDAYS[iso] ? ` <span class="fsub">${esc(HOLIDAYS[iso])}</span>` : ''}</td>${cells}</tr>`;
+    return `<tr data-d="${iso}"><td><span class="${isWeekendStay(iso) ? 'rest' : ''}">${mdw(iso)}</span>${HOLIDAYS[iso] ? ` <span class="fsub">${esc(HOLIDAYS[iso])}</span>` : ''}</td>${cells}</tr>`;
   }).join('');
 
   const desc = `${f.name}(${f.sidoName} ${f.sigungu}) ${kinds.map(kindName).join('·')} 예약 빈자리와 취소표를 날짜별로 정리했습니다. ` +
@@ -377,7 +381,7 @@ ${stampLine}
 ${trendSection(HISTORY, f.id, kinds, kindName)}
 ${pol ? `<h2>예약은 언제 열리나요?</h2><div class="note">${pol.html}</div>` : ''}
 ${recent.length ? `<h2>최근 새로 빈 자리 <span class="fsub">(최근 72시간 안에 예약완료·대기에서 예약가능으로 바뀐 자리, 지금도 비어 있음)</span></h2>
-<ul class="flist">${recent.slice(0, 12).map((c) => `<li><b>${mdw(c.iso)}</b> ${esc(c.g.cls)} ${esc(c.g.name)}${c.at === generatedAt ? '<span class="new">NEW</span>' : ''}<div class="fsub">${kstFmt(c.at)} 수집에서 확인</div></li>`).join('')}</ul>` : ''}
+<ul class="flist">${recent.slice(0, 12).map((c) => `<li data-d="${c.iso}"><b>${mdw(c.iso)}</b> ${esc(c.g.cls)} ${esc(c.g.name)}${c.at === generatedAt ? '<span class="new">NEW</span>' : ''}<div class="fsub">${kstFmt(c.at)} 수집에서 확인</div></li>`).join('')}</ul>` : ''}
 <h2>날짜별 빈자리 <span class="fsub">(체크인 날짜 기준 1박, 빨간 날짜는 주말·연휴 숙박)</span></h2>
 ${dates.length ? `<table><thead><tr><th>체크인</th>${kinds.map((k) => `<th>${kindName(k)} 예약가능</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
 ${dates.length > 60 ? `<p class="fsub">외 ${dates.length - 60}일 더 있음 — <a href="/?forest=${encodeURIComponent(f.id)}">전체 보기</a></p>` : ''}` : '<p class="note">지금은 숲나들e에 예약가능으로 표시된 날짜가 없습니다. 취소가 나오면 알림으로 받아 보세요.</p>'}
@@ -466,7 +470,7 @@ ${cur.chipNav('')}
   <button type="button" class="btn alert" data-alert="${alertAttr({ label: `${r.name} 휴양림${p.slug ? ` · ${md(p.from)}~${md(p.to)} 주말` : ''} 빈자리`, filters: alertFilters })}">🔔 빈자리 알림 받기</button>
 </div>
 ${list.length ? `<table style="margin-top:16px"><thead><tr><th>휴양림</th><th>빈자리(체크인 날짜 · 숙소/야영장)</th></tr></thead><tbody>
-${list.slice(0, 80).map(({ f, byDate }) => `<tr><td><a href="${forestUrl(f)}"><b>${esc(f.name)}</b></a><div class="fsub">${esc(f.type)} · ${esc(f.sigungu)}</div></td><td>${byDate.slice(0, 8).map((d) => `<span class="${isWeekendStay(d.iso) ? 'rest' : ''}">${mdw(d.iso)}</span> ${d.a ? `숙소 <span class="num">${d.a}</span>` : ''}${d.a && d.b ? ' · ' : ''}${d.b ? `야영 <span class="num">${d.b}</span>` : ''}`).join('<br>')}${byDate.length > 8 ? `<div class="fsub">외 ${byDate.length - 8}일</div>` : ''}</td></tr>`).join('\n')}
+${list.slice(0, 80).map(({ f, byDate }) => `<tr><td><a href="${forestUrl(f)}"><b>${esc(f.name)}</b></a><div class="fsub">${esc(f.type)} · ${esc(f.sigungu)}</div></td><td>${byDate.slice(0, 8).map((d) => `<div data-d="${d.iso}"><span class="${isWeekendStay(d.iso) ? 'rest' : ''}">${mdw(d.iso)}</span> ${d.a ? `숙소 <span class="num">${d.a}</span>` : ''}${d.a && d.b ? ' · ' : ''}${d.b ? `야영 <span class="num">${d.b}</span>` : ''}</div>`).join('')}${byDate.length > 8 ? `<div class="fsub">외 ${byDate.length - 8}일</div>` : ''}</td></tr>`).join('\n')}
 </tbody></table>${list.length > 80 ? `<p class="fsub">외 ${list.length - 80}곳은 <a href="/?${esc(appQs)}">숲가자에서 보기</a></p>` : ''}` : '<p class="note">지금은 이 조건에 예약가능한 자리가 없습니다. 취소표가 나오면 알림으로 받아 보세요.</p>'}
 `;
     const desc = `${p.slug ? when + ' ' : ''}${r.name} 자연휴양림 숙소·야영장 예약 빈자리 ${list.length}곳을 빈자리 많은 순으로 정리했습니다. 숲나들e 예약현황을 하루 여러 번 모아 갱신합니다.`;
@@ -551,9 +555,6 @@ write('reservation', page({ urlPath: resv.urlPath, title: resv.title, descriptio
 const today = generatedKST.slice(0, 10);
 const fixed = [
   { loc: '/', freq: 'hourly', pri: '1.0' },
-  { loc: '/?view=map', freq: 'hourly', pri: '0.8' },
-  { loc: '/?view=calendar', freq: 'hourly', pri: '0.8' },
-  { loc: '/?view=grid', freq: 'hourly', pri: '0.6' },
   { loc: '/about', freq: 'monthly', pri: '0.6' },
   { loc: '/insights/', freq: 'daily', pri: '0.5' },
   { loc: resv.urlPath, freq: resv.freq, pri: resv.pri },

@@ -119,6 +119,10 @@ a { color: var(--brand); }
 }
 .faq-link:hover { background: #2f7d55; }
 .faq-s { display: none; }
+.resv-link { font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) { .resv-link { min-height: 44px; } }
+.resv-m { display: none; }
+@media (max-width: 640px) { .resv-link { display: none; } .resv-m { display: flex; align-items: center; width: fit-content; min-height: 44px; font-weight: 600; } }
 @media (max-width: 640px) { .faq-link { min-height: 44px; } .faq-l { display: none; } .faq-s { display: inline; } }
 
 /* summary */
@@ -206,6 +210,7 @@ a { color: var(--brand); }
 .ftable td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ftable tr.dim td { opacity: 0.55; }
 .fname { border: 0; background: none; padding: 0; font-weight: 700; font-size: 15px; text-align: left; color: var(--ink); }
+a.fname { text-decoration: none; }
 .fname:hover { color: var(--brand); text-decoration: underline; }
 .fsub { font-size: 13px; color: var(--ink-3); }
 .num { font-weight: 700; font-size: 16px; }

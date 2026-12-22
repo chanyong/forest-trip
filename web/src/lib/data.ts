@@ -151,6 +151,9 @@ export function filtersFromURL(base: Filters): Filters {
   if (p.get('view')) f.view = p.get('view') as View;
   if (p.get('from')) f.from = p.get('from')!;
   if (p.get('to')) f.to = p.get('to')!;
+  // 저장해 둔 주소의 지난 날짜는 오늘부터로 당긴다(이슈 #58)
+  if (f.from < base.from) f.from = base.from;
+  if (f.to < f.from) f.to = base.to;
   if (p.get('nights')) f.nights = Math.min(3, Math.max(1, +p.get('nights')!));
   for (const k of LIST_KEYS) if (p.get(k)) (f as any)[k] = p.get(k)!.split(',').filter(Boolean);
   if (p.get('people')) f.people = +p.get('people')!;
