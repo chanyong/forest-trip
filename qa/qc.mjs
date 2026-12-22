@@ -127,7 +127,7 @@ async function interactionChecks(b) {
   if (!ddBack) log('Minor', '접근성', W, '드롭다운 Esc 후 초점이 버튼으로 돌아오지 않음');
 
   // 모달(상세) 초점 트랩·복귀·뒤로가기
-  const opener = p.locator('.ftable .fname').first();
+  const opener = p.locator('.ftable .preview').first();
   await opener.focus();
   await p.keyboard.press('Enter');
   await p.waitForSelector('.drawer', { timeout: 5000 });
@@ -136,11 +136,11 @@ async function interactionChecks(b) {
   if (escaped) log('Major', '접근성', W, `상세 팝업에서 Tab 초점이 ${escaped}번 팝업 밖으로 나감 (초점 트랩 없음)`);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(200);
-  const back = await p.evaluate(() => document.activeElement?.classList.contains('fname'));
+  const back = await p.evaluate(() => document.activeElement?.classList.contains('preview'));
   if (!back) log('Major', '접근성', W, '상세 팝업을 닫은 뒤 초점이 연 버튼으로 돌아오지 않음');
 
   // 뒤로가기: 상세 열고 브라우저 뒤로 → 팝업만 닫히고 필터 유지
-  await p.locator('.ftable .fname').first().click();
+  await p.locator('.ftable .preview').first().click();
   await p.waitForSelector('.drawer');
   await p.goBack();
   await p.waitForTimeout(400);
@@ -211,7 +211,7 @@ async function interactionChecks(b) {
   const hrefs = new Set();
   const grab = async () => (await p.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.href))).forEach((h) => hrefs.add(h));
   await grab();
-  await p.locator('.ftable .fname').first().click(); await p.waitForSelector('.drawer'); await grab();
+  await p.locator('.ftable .preview').first().click(); await p.waitForSelector('.drawer'); await grab();
   // 같은 호스트는 최대 3개만, 간격을 두고 검사(429 요청 제한 회피)
   const perHost = {};
   for (const h of hrefs) {
@@ -246,7 +246,7 @@ async function interactionChecks(b) {
     const c = await newCtx(b, { ...o, locale: 'ko-KR' });
     const q = await c.newPage();
     await q.goto(`${BASE}/?sidos=1`, { waitUntil: 'networkidle' });
-    await q.locator('.ftable .fname').first().click();
+    await q.locator('.ftable .preview').first().click();
     await q.waitForSelector('.drawer');
     const close = await q.evaluate(() => { const b = document.querySelector('.drawer [aria-label=닫기]').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; });
     if (!close) log('Major', '모바일', `chromium/${name}`, '상세 팝업 닫기 버튼이 화면 밖');

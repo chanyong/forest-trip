@@ -12,6 +12,7 @@ import { TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
 import { loadNewer } from './lib/live.mjs';
+import { trimPast } from './lib/past.mjs';
 import { searchStep, trackAlertClick, trackSearch } from './lib/track.mjs';
 
 // 지도 라이브러리(maplibre)는 필요할 때만 불러온다
@@ -69,7 +70,8 @@ export default function App() {
       withTimeout(takeStatusReq().then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })),
       fetch('/data/changes.json').then((r) => (r.ok ? r.json() : { items: [] })).catch(() => ({ items: [] })),
       fetch('/data/meta.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([s, c, m]: [Status, { items: Change[] }, Meta | null]) => {
+    ]).then(([raw, c, m]: [Status, { items: Change[] }, Meta | null]) => {
+      const s = trimPast(raw);
       setStatus(s);
       setChanges(c.items || []);
       setMeta(m);
@@ -79,8 +81,9 @@ export default function App() {
       // 배포본은 최대 12시간 늦을 수 있어, 먼저 보여 준 뒤 새 수집본이 있으면 바꿔 끼운다(이슈 #58)
       loadNewer(s.generatedAt).then((n) => {
         if (!n) return;
-        const nb = defaultFilters(isoOf(n.status.start), n.status.days, firstDataIdx(n.status));
-        setStatus(n.status);
+        const ns = trimPast(n.status);
+        const nb = defaultFilters(isoOf(ns.start), ns.days, firstDataIdx(ns));
+        setStatus(ns);
         setChanges(n.changes);
         setMeta(n.meta);
         setBase(nb);
@@ -227,6 +230,7 @@ export default function App() {
               </span>
             );
           })()}
+          <a className="resv-link" href="/reservation/" title="예약 오픈·추첨 일정">예약 달력</a>
           <a className="faq-link" href="/faq.html" title="자주 묻는 질문"><span aria-hidden>?</span><span className="faq-l">자주 묻는 질문</span><span className="faq-s">FAQ</span></a>
           <button className="icon-btn" onClick={toggleTheme} aria-label="라이트/다크 모드 전환"><span aria-hidden>◐</span></button>
         </div>
@@ -255,6 +259,8 @@ export default function App() {
             <p className="basis">
               마지막 갱신 {new Date(status.generatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
               {' · '}출처 숲나들e 월별 예약현황 · 기준 1박 체크인 날짜, 하루 여러 번 갱신
+              {/* 좁은 화면은 머리글에 자리가 없어 여기 둔다 */}
+              <a className="resv-m" href="/reservation/">예약 달력 →</a>
             </p>
             <FilterBar
               favCount={favs.size}
@@ -340,6 +346,7 @@ export default function App() {
             <a href="/forest/">휴양림별 빈자리</a>
             <a href="/about">소개</a>
             <a href="/vacancy/all/this-weekend/">이번 주말 빈자리</a>
+            <a href="/reservation/">예약 달력</a>
             <a href="/faq.html">자주 묻는 질문</a>
             <a href="/privacy">개인정보처리방침</a>
             <a href="/terms">이용약관</a>

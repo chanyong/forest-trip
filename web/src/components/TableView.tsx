@@ -3,6 +3,7 @@ import { addDaysISO, fmtDate, holidayName, isoOf, isRestDay, kindName, RECENT_HO
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 import { Price } from './Price';
+import { hasUniqueData } from '../lib/forest-pages.mjs';
 
 interface Props {
   results: ForestResult[];
@@ -97,7 +98,10 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                   <button className="fav" aria-pressed={fav} aria-label={`${f.name} 내 휴양림${fav ? '에서 빼기' : '에 추가'}`} title={fav ? '내 휴양림에서 빼기' : '내 휴양림에 추가(이 브라우저에 저장)'} onClick={() => toggleFav(f.id)}>
                     <span aria-hidden>{fav ? '★' : '☆'}</span>
                   </button>
-                  <button className="fname" onClick={() => onOpen(f.id)}>{f.name}</button>{' '}
+                  {/* 상세 페이지가 있는 곳은 그리로(이슈 #58), 없는 곳은 팝업(이슈 #51) */}
+                  {hasUniqueData(f)
+                    ? <a className="fname" href={`/forest/${encodeURIComponent(f.id)}`}>{f.name}</a>
+                    : <button className="fname" onClick={() => onOpen(f.id)}>{f.name}</button>}{' '}
                   <span className={`badge t-${f.type}`}>{f.type}</span>
                   {r.newNow > 0 && <span className="badge new" title="직전 수집 대비 새로 예약가능으로 바뀐 객실·날짜 수">NEW {r.newNow}</span>}
                   {r.fresh > r.newNow && <span className="badge fresh" title={`최근 ${RECENT_HOURS}시간 안에 취소 등으로 새로 빈 객실·날짜 수(지금도 비어 있음)`}>{RECENT_HOURS}h 새로 빈 {r.fresh}</span>}
@@ -136,6 +140,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                   <button className="alert-btn row-alert" aria-label={`${f.name} 이 날짜 빈자리 알림 받기`} title="지금 고른 날짜·조건에 빈자리가 나면 이메일로 알려 드려요(예약 보장 아님)" onClick={() => onAlert(f)}>
                     <span aria-hidden>🔔</span> 빈자리 알림
                   </button>
+                  <button className="expand preview" aria-label={`${f.name} 빠른 보기(객실 현황·지도)`} onClick={() => onOpen(f.id)}>빠른 보기</button>
                   {r.total > 0 && (
                     <button className="expand" aria-expanded={isOpen} aria-label={`${f.name} 객실별 날짜 ${isOpen ? '접기' : '보기'}`} onClick={() => setOpen((s) => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}>
                       {isOpen ? '접기' : '객실별'}
