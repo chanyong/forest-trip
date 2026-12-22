@@ -182,7 +182,7 @@ a { color: var(--brand); }
 }
 .tabs .tab-ico svg { width: 16px; height: 16px; }
 /* 전환 효과는 hover 때만: 평소에 두면 라이트↔다크 전환 순간 옛 글자색이 새 배경 위에 남는다(대비 1.9, 이슈 #54) */
-.tabs button:hover { background: color-mix(in srgb, var(--c) 8%, var(--surface)); color: var(--ink);; transition: background .15s, color .15s; }
+.tabs button:hover { background: color-mix(in srgb, var(--c) 8%, var(--surface)); color: var(--ink); transition: background .15s, color .15s; }
 .tabs button[aria-selected='true'] {
   background: var(--surface); color: var(--c); border-color: color-mix(in srgb, var(--c) 45%, transparent);
   box-shadow: 0 1px 2px rgba(20, 30, 25, .08), inset 0 -3px 0 var(--c);
