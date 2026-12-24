@@ -538,6 +538,30 @@ main.wrap { padding-top: 20px; }
 .skeleton { padding-top: 0; min-height: 100vh; align-content: start; }
 @media (max-width: 640px) { main.wrap { padding-top: 14px; } .summary { margin-top: 0; } }
 
+/* ---- 빠른 보기 객실 칸·범례·칸 안내(이슈 #67) ---- */
+:where(button.gcell) { width: 100%; border: 0 solid; padding: 0; background: transparent; font-family: inherit; color: inherit; cursor: pointer; }
+.drawer button.gcell:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+.drawer button.gcell.s-sel { outline: 3px solid var(--ink); outline-offset: -3px; }
+.drawer button.gcell { scroll-margin: 12px 40px 12px 210px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 -8px; padding: 0; list-style: none; font-size: 12px; color: var(--ink-2); }
+.room-scroll { overflow-x: auto; container-type: inline-size; }
+.cell-panel-wrap { display: block; }
+.cell-panel { position: sticky; left: 0; width: 100cqw; box-sizing: border-box; display: grid; gap: 8px; justify-items: start; padding: 12px 14px; background: var(--surface-2); border-block: 1px solid var(--line); font-size: 14px; animation: cell-panel-in 0.16s ease-out; }
+.cell-panel p { margin: 0; }
+.cell-panel-hd { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; justify-self: stretch; }
+.cell-copy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 600; }
+.cell-panel .btn { white-space: normal; }
+.cell-panel [role=status]:empty { display: none; }
+@keyframes cell-panel-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (max-width: 640px) {
+  /* 객실 표를 지도보다 위에, 누르는 영역 크게 */
+  .drawer-bd > .minimap { order: 1; }
+  .drawer .btn, .drawer .link-btn { min-height: 44px; }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .drawer .grow-g .gcell, .drawer .grow-g .gname { height: 40px; }
+}
+
 /* ---- 빈자리 알림·내 휴양림·새로 빈 자리 (2026-10-29) ---- */
 .basis { margin: 4px 0 10px; font-size: 12px; color: var(--ink-3); }
 .alert-btn { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #b4530a; background: var(--surface); color: #a14a09; font-weight: 700; font-size: 13px; white-space: nowrap; cursor: pointer; }

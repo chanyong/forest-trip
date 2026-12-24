@@ -1,0 +1,11 @@
+export function statusLabel(c: string): string;
+export function statusShort(c: string): string;
+export function statusName(c: string): string;
+export const LEGEND: { code: string; short: string; label: string }[];
+export function roomName(g: { name: string; cls: string }): string;
+export function copyLine(forestName: string, goodsName: string, iso: string): string;
+export function cellAria(goodsName: string, iso: string, code: string): string;
+export function priceLine(pr: readonly number[] | undefined, weekend: boolean, fmt: (n: number) => string): string;
+export function cellPanel(code: string): { action: 'reserve' | 'alert' | 'info'; text: string };
+export function cellKey(c: { goods: string; i: number }): string;
+export function moveCell(at: { r: number; c: number }, key: string, rows: number, cols: number): { r: number; c: number } | null;
