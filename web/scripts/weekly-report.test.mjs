@@ -86,7 +86,8 @@ test('100% 가 여럿이면 곳 수로 묶어 먼저 보여 준다', () => {
   assert.match(sec, /예약률 100%: 4곳/);
   assert.ok(sec.indexOf('예약률 100%: 4곳') < sec.indexOf('<table'));
   const t = rows(sec);
-  assert.deepEqual(t.map((r) => r.rank), [5, 6, 7, 8, 9, 10]);
+  // 묶은 곳 다음 10곳을 표에 싣는다(묶음 때문에 표가 한두 줄로 줄지 않게)
+  assert.deepEqual(t.map((r) => r.rank), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   for (const id of ['F01', 'F02', 'F03', 'F04']) assert.ok(sec.includes(`forest=${id}`), id);
 });
 

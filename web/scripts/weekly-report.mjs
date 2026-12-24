@@ -35,7 +35,8 @@ export function buildWeeklyReport(snap, prev, ctx) {
   const weekend = rank(snap, { metric: 'weekend', ...lodging });
   const full = weekend.items.filter((r) => r.value === 100);
   const grouped = full.length >= 2;
-  const listed = topRows(grouped ? weekend.items.filter((r) => r.value < 100) : weekend.items);
+  // 묶었으면 그다음 10곳까지 싣는다(순위는 묶은 곳 다음부터 이어진다)
+  const listed = grouped ? topRows(weekend.items.filter((r) => r.value < 100), { top: full.length + 10 }) : topRows(weekend.items);
   const fullHtml = grouped
     ? `<h3>예약률 100%: ${num(full.length)}곳</h3>
 <ul class="flist">${full.map((r) => `<li>${forestCell(r, ctx.hasPage)}<div class="fsub">${esc(r.sidoName)} ${esc(r.sigungu)} · 집계한 칸 ${num(r.sample)}개</div></li>`).join('')}</ul>\n`
