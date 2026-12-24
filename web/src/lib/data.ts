@@ -105,7 +105,8 @@ export interface Filters {
   sidos: string[];
   types: string[];
   kinds: Kind[];
-  people: number;
+  people: number; // 정원 하한(N인 이상), 0이면 제한 없음
+  pmax: number; // 정원 상한(인원 범위), 0이면 상한 없음
   flags: string[];
   weekend: boolean;
   wait: boolean;
@@ -133,6 +134,7 @@ export const defaultFilters = (start: string, days: number, skip = 0): Filters =
   types: [],
   kinds: [],
   people: 0,
+  pmax: 0,
   flags: [],
   weekend: false,
   wait: false,
@@ -157,6 +159,8 @@ export function filtersFromURL(base: Filters): Filters {
   if (p.get('nights')) f.nights = Math.min(3, Math.max(1, +p.get('nights')!));
   for (const k of LIST_KEYS) if (p.get(k)) (f as any)[k] = p.get(k)!.split(',').filter(Boolean);
   if (p.get('people')) f.people = +p.get('people')!;
+  const pmax = Number(p.get('pmax'));
+  f.pmax = pmax > 0 && pmax >= f.people ? pmax : 0;
   f.weekend = p.get('weekend') === '1';
   f.wait = p.get('wait') === '1';
   f.mine = p.get('mine') === '1';
@@ -175,6 +179,7 @@ export function filtersToURL(f: Filters, base: Filters) {
   if (f.nights !== 1) p.set('nights', String(f.nights));
   for (const k of LIST_KEYS) if (f[k].length) p.set(k, f[k].join(','));
   if (f.people) p.set('people', String(f.people));
+  if (f.pmax) p.set('pmax', String(f.pmax));
   if (f.weekend) p.set('weekend', '1');
   if (f.wait) p.set('wait', '1');
   if (f.mine) p.set('mine', '1');
@@ -232,6 +237,7 @@ export function freshIndex(status: Status, changes: Change[]): { fresh: Fresh; l
 export function goodsPasses(g: Goods, f: Filters) {
   if (f.kinds.length && !f.kinds.includes(g.kind)) return false;
   if (f.people && g.cap < f.people) return false;
+  if (f.pmax && g.cap > f.pmax) return false;
   for (const fl of f.flags) if (!g.flags.includes(fl)) return false;
   return true;
 }
@@ -323,7 +329,7 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
         if (hits[0] < first) first = hits[0];
       }
     }
-    const prices = pricesOf(fo, f.kinds);
+    const prices = hasRoomCond(f) ? matchedPrices(goods, f) : pricesOf(fo, f.kinds);
     const price = prices.find((p) => p.kind === '01') ?? prices[0] ?? null;
     const r: ForestResult = { forest: fo, goods, hitDates, total, first, rate, prices, price, fresh, freshAt, newNow };
     if (origin && fo.lat != null && fo.lng != null) r.dist = haversine(origin, { lat: fo.lat, lng: fo.lng! });
@@ -340,6 +346,59 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
     recent: (a: ForestResult, b: ForestResult) => b.freshAt - a.freshAt || b.fresh - a.fresh || a.first - b.first,
   }[f.sort === 'dist' && !origin ? 'date' : f.sort] || ((a: ForestResult, b: ForestResult) => a.first - b.first);
   return out.sort((a, b) => (b.total ? 1 : 0) - (a.total ? 1 : 0) || by(a, b));
+}
+
+// ---- 결과가 적을 때의 대안 ----
+// 시·도 경계가 맞닿은 지역 코드(SIDOS 의 code). 제주는 섬이라 없다
+export const NEIGHBOR_SIDOS: Record<string, string[]> = {
+  '1': ['2', '3', '4'],
+  '2': ['1', '3', '7'],
+  '3': ['1', '2', '4', '5', '7'],
+  '4': ['1', '3', '5'],
+  '5': ['3', '4', '6', '7', '8'],
+  '6': ['5', '8'],
+  '7': ['2', '3', '5', '8'],
+  '8': ['5', '6', '7'],
+  '9': [],
+};
+
+export const FEW_RESULTS = 3; // 이보다 적으면 대안을 보여 준다
+
+export const countForests = (status: Status, f: Filters, extra: Extra = {}) =>
+  compute(status, f, null, extra).filter((r) => r.total > 0).length;
+
+export interface Alternative { key: 'kinds' | 'weekend' | 'neighbor' | 'wait' | 'people'; count: number; label: string; hint: string; patch: Partial<Filters> }
+
+// 지금 조건에서 한 가지만 바꿨을 때 휴양림 수가 늘어나는 것만 돌려준다(화면이 가진 status 로 계산)
+export function alternatives(status: Status, f: Filters, base: Filters, extra: Extra = {}): Alternative[] {
+  const now = countForests(status, f, extra);
+  if (now >= FEW_RESULTS) return [];
+  const tries: (Omit<Alternative, 'count' | 'label'> & { text: string })[] = [];
+  if (f.kinds.length === 1) {
+    const other = f.kinds[0] === '01' ? '02' : '01';
+    tries.push({ key: 'kinds', text: `${kindName(other)} 포함`, hint: '시설(숙소·야영장) 조건을 풉니다', patch: { kinds: [] } });
+  }
+  if (f.weekend || f.from !== base.from || f.to !== base.to) {
+    // 지금 기간이 끝난 뒤의 첫 금~토 체크인
+    const from = addDaysISO(f.to, ((5 - dow(f.to) + 6) % 7) + 1);
+    if (from <= base.to) {
+      const sat = addDaysISO(from, 1);
+      const to = sat > base.to ? base.to : sat;
+      const range = from === to ? fmtDate(from, false) : `${fmtDate(from, false)}~${fmtDate(to, false)}`;
+      tries.push({ key: 'weekend', text: `다음 주말(${range})`, hint: '체크인 기간을 다음 주말로 옮깁니다', patch: { from, to, weekend: true } });
+    }
+  }
+  if (f.sidos.length) {
+    const sidos = SIDOS.map((s) => s.code).filter((c) => f.sidos.includes(c) || f.sidos.some((x) => NEIGHBOR_SIDOS[x]?.includes(c)));
+    const added = SIDOS.filter((s) => sidos.includes(s.code) && !f.sidos.includes(s.code)).map((s) => s.name);
+    if (added.length) tries.push({ key: 'neighbor', text: '이웃 지역 포함', hint: `${added.join(', ')}까지 봅니다`, patch: { sidos } });
+  }
+  if (!f.wait) tries.push({ key: 'wait', text: '대기 가능 포함', hint: '대기 신청할 수 있는 날짜도 봅니다', patch: { wait: true } });
+  if (f.people || f.pmax) tries.push({ key: 'people', text: '인원 조건 없이', hint: '객실 정원을 가리지 않고 봅니다', patch: { people: 0, pmax: 0 } });
+  return tries.flatMap(({ text, ...t }) => {
+    const count = countForests(status, { ...f, ...t.patch }, extra);
+    return count > now ? [{ ...t, count, label: `${text} ${count}곳` }] : [];
+  });
 }
 
 export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -372,12 +431,24 @@ export function weekendPriceOf(fo: Forest, kinds: Kind[]): number | null {
   return n ? Math.round(sum / n / 100) * 100 : null;
 }
 // 숙소와 야영장은 요금 차이가 커서 시설별로 따로 평균 낸다(시설 조건이 있으면 그 시설만)
-export interface KindPrice { kind: Kind; won: number }
+// from: 조건에 맞는 객실의 최저 요금(cap 은 그 객실 정원, big 은 큰 객실). 없으면 휴양림의 시설별 평균
+export interface KindPrice { kind: Kind; won: number; from?: boolean; cap?: number; big?: boolean }
 export function pricesOf(fo: Forest, kinds: Kind[]): KindPrice[] {
   return (['01', '02'] as const)
     .filter((k) => !kinds.length || kinds.includes(k))
     .map((k) => ({ kind: k, won: weekendPriceOf(fo, [k]) }))
     .filter((p): p is KindPrice => p.won != null);
+}
+// 객실을 가리는 조건(시설·인원·편의)이 있으면 요금은 평균이 아니라 조건에 맞는 객실 기준이다
+export const hasRoomCond = (f: Filters) => !!(f.kinds.length || f.people || f.pmax || f.flags.length);
+// 정원이 요청 인원의 2배 이상
+export const isBigRoom = (g: { cap: number }, f: Filters) => f.people > 0 && g.cap >= f.people * 2;
+// 조건·날짜에 맞는 객실 가운데 시설별 주말 1박 최저 요금(같은 값이면 작은 객실)
+export function matchedPrices(goods: GoodsResult[], f: Filters): KindPrice[] {
+  return (['01', '02'] as const).flatMap((kind) => {
+    const g = goods.map((r) => r.goods).filter((x) => x.kind === kind && x.pr?.[1]).sort((a, b) => a.pr![1] - b.pr![1] || a.cap - b.cap)[0];
+    return g ? [{ kind, won: g.pr![1], from: true, cap: g.cap, big: isBigRoom(g, f) }] : [];
+  });
 }
 // 가격순: 숙소와 야영장 요금을 섞어 비교하지 않도록 숙소 있는 곳을 먼저, 야영장만 있는 곳을 그다음, 요금 정보 없는 곳을 맨 뒤에 둔다
 const priceRank = (r: ForestResult) => (r.price ? (r.price.kind === '01' ? 0 : 1) : 2);
