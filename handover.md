@@ -1,6 +1,6 @@
 # 숲가자(supgaja.com) 인수인계
 
-최종 갱신: 2026-12-22
+최종 갱신: 2026-12-24
 다음 Claude Code 세션은 이 파일을 먼저 읽고 사이트 관리를 이어 간다. 세부 기술 설명은 `README.md`에 있다.
 
 ---
@@ -79,7 +79,8 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | `components/TableView.tsx` | 목록. 열은 휴양림·가장 가까운 날짜·가능 건수·주말 요금·예약률·체크인 날짜. 30곳씩 '더 보기' |
 | `components/MapView.tsx` | MapLibre(OpenFreeMap). 마커, 지도 영역 안 목록(빈자리/리뷰/요금 순 정렬), 팝업 |
 | `components/CalendarView.tsx`, `GridView.tsx` | 달력 히트맵과 날짜별 카드. 월간 그리드(가상 스크롤, CSV 내보내기) |
-| `components/ForestDrawer.tsx` | 휴양림 상세 팝업. 리뷰, 시설별 예약률·요금, 객실별 날짜 그리드, 숲나들e 예약 링크 |
+| `components/ForestDrawer.tsx` | 휴양림 상세 팝업. 리뷰, 시설별 예약률·요금, 객실별 날짜 그리드, 숲나들e 예약 링크. 예약 버튼 주소는 `lib/reserve.mjs`(휴양림 `url` 이 foresttrip.go.kr 일 때만 https 로, 아니면 공통 주소, 정적 휴양림 페이지와 공용) |
+| `components/RoomGrid.tsx`, `lib/cell.mjs`, `lib/feedback.ts` | 객실 × 날짜 표(칸은 버튼, 표마다 Tab 정지점 1개, 방향키 이동, Enter/Space 열기, Esc 닫기)와 칸 안내 패널(예: 요금·복사·예약 / 완·대: 빈자리 알림 / 그 밖: 설명), 범례, '이 정보가 실제와 다른가요?'(팝업을 닫고 공통 의견 블록을 엶) |
 | `components/Summary.tsx` | 상단 요약 카드와 '최근 새로 열린 자리' 카드 |
 | `components/Price.tsx`, `Rate.tsx`, `Reviews.tsx` | 요금 표시(숙소 6.9만 · 야영 3만), 예약률 막대, 네이버 리뷰 배지 |
 | `index.html` | 메타·OG·JSON-LD, status.json 조기 요청(`window.__statusReq`), 글꼴 비동기 로드, GA4(supgaja.com 호스트에서만 동작) |
@@ -142,6 +143,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 12-22 | (이번 PR) | 이슈 #54: `curation.test.mjs` 날짜 의존 실패 수정(수집 데이터의 시작일만 기준일로 옮겨 검사, 경계일 18개 + 수집일 실제 데이터). 12월 하순에 겨울·연말연시 안내 문단 유사도가 0.51(기준 0.5)이던 제품 문제는 연말연시 문단 틀을 따로 두고 12/24·12/31 밤 자리 수를 더해 해소. 보기 탭 색 전환은 hover 때만(다크 전환 순간 대비 1.9 → qc Major 0), 터치 기기 `.faq-link` 44px |
 | 12-22 | (이번 PR) | 이슈 #58 ㉠ 수집·새 자료: 첫 연결이 시간 초과·5xx 면 15·60·180초 뒤 다시 시도(최대 4번, `collector/session.mjs`, 403·429·구조 변경은 바로 실패). 앱은 배포 데이터를 먼저 보여 준 뒤 `/live/{meta,status,changes}.json`(vercel.json rewrite → 저장소 main 의 최신 파일)이 더 새 것이면 바꿔 끼운다(`web/src/lib/live.mjs`). 배포 횟수(#46)와 수집 주기는 그대로. 정적 페이지와 알림 피드는 여전히 배포 시각 기준 |
 | 12-22 | (이번 PR) | 이슈 #58 ㉡ 화면: 오늘(KST)보다 앞선 날짜를 앱·정적 생성에서 뺌(`web/src/lib/past.mjs`, 정적 페이지는 `data-d` 줄을 화면에서도 숨김), 목록의 휴양림 이름 → `/forest/<id>`(팝업은 '빠른 보기' 버튼), 사이트맵에서 `?view=` 3개 제외, 머리글(640px 이하는 '마지막 갱신' 아래)·바닥글에 '예약 달력'(/reservation/). qc.mjs 의 팝업 열기 대상을 `.ftable .preview` 로 변경 |
+| 12-24 | (이번 PR) | 이슈 #67 빠른 보기: 예약 버튼을 휴양림별 숲나들e 주소로(정적 휴양림 페이지도), 객실 날짜 칸 누르기·안내 패널·복사·범례·키보드 조작, 모바일에서 객실 표를 지도보다 위·누르는 영역 40px 이상·버튼 44px. 알림 종류·추적 이벤트·수집은 그대로. 숲나들e 로그인 화면은 확인하지 못해 메뉴 이름·누를 순서는 안내에 쓰지 않음 |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.
