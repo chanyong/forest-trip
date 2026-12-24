@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bookingStats, weekendMask } from './stats.mjs';
 import { writeHistory } from './history.mjs';
+import { recordWeekly } from './weekly.mjs';
 import { Session } from './session.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,6 +17,7 @@ const NAVER = path.join(ROOT, 'data/naver.json'); // collector/naver-reviews.mjs
 const PRICES = path.join(ROOT, 'data/prices.json'); // collector/prices.mjs가 만든 객실 요금
 const OUT_DIR = path.join(ROOT, 'web/public/data');
 const HISTORY_DIR = path.join(ROOT, 'data/history'); // 빈자리 추이(하루 1파일, 90일 보관)
+const WEEKLY_DIR = path.join(ROOT, 'data/weekly'); // 주간 스냅샷(주마다 1파일, 지우지 않음)
 const BATCH = 5; // 서버가 요청당 객실 5개까지만 응답
 const CONCURRENCY = Number(process.env.CONCURRENCY || 2);
 const DELAY_MS = Number(process.env.DELAY_MS || 350);
@@ -219,6 +221,9 @@ async function main() {
   await fs.writeFile(path.join(OUT_DIR, 'changes.json'), JSON.stringify({ generatedAt, items }));
   await fs.writeFile(path.join(OUT_DIR, 'meta.json'), JSON.stringify(meta, null, 1));
   try { await writeHistory(HISTORY_DIR, status); } catch (e) { console.error('추이 기록 실패(수집은 계속)', e.message); }
+  // 휴양림 수를 제한한 시험 실행은 그 주 스냅샷을 굳히지 않는다
+  const naverAt = Object.values(naver).reduce((m, n) => (n?.at > m ? n.at : m), '') || null; // 별점·리뷰 수를 모은 가장 최근 날짜
+  if (!LIMIT_FORESTS) await recordWeekly(WEEKLY_DIR, status, items, { ok, fail, naverAt });
   console.log(`완료 ${meta.durationSec}s · 성공 ${ok} 실패 ${fail} · 객실 ${goods.size} · 예약가능 ${totals.available}칸 · 새로 열림 ${newItems.length}`);
   if (unknownCodes.size) console.log('미확인 상태코드', meta.unknownCodes);
 }

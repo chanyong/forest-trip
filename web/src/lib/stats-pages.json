@@ -1,0 +1,5 @@
+{
+  "_": "통계 페이지(/weekly/ · /rank/ · /stats/) 전체 켜기·끄기. enabled 를 false 로 두면 페이지 생성, sitemap·llms.txt 줄, 내부 링크가 함께 빠진다. naverRating 을 false 로 두면 네이버 별점 순위·열만 빠진다(이용 조건 미확인, 이슈 #61 대표 결정)",
+  "enabled": true,
+  "naverRating": true
+}
