@@ -6,7 +6,7 @@ import {
 } from '../lib/data';
 import { policyInfo } from '../lib/policy.mjs';
 import { hasUniqueData } from '../lib/forest-pages.mjs';
-import { reserveUrl } from '../lib/reserve.mjs';
+import { homepageUrl, reserveUrl } from '../lib/reserve.mjs';
 import { cellKey, LEGEND } from '../lib/cell.mjs';
 import { hasFeedback, openFeedback } from '../lib/feedback';
 import { RoomGrid, type Cell } from './RoomGrid';
@@ -31,6 +31,7 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
   const mapBox = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const reserveHref = reserveUrl(f.url);
+  const homeHref = homepageUrl(f.url);
   const [selected, setSelected] = useState<Cell | null>(null); // 눌러서 패널을 연 칸
   const [noFeedback, setNoFeedback] = useState(false);
 
@@ -136,7 +137,7 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
         <div className="drawer-bd">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a className="btn primary" href={reserveHref} target="_blank" rel="noreferrer" data-ga-item={f.name}>숲나들e에서 예약하기 <small>(로그인 필요)</small> ↗</a>
-            {f.url && <a className="btn" href={f.url} target="_blank" rel="noreferrer">휴양림 홈페이지 ↗</a>}
+            {homeHref && <a className="btn" href={homeHref} target="_blank" rel="noreferrer">휴양림 홈페이지 ↗</a>}
             <a className="btn" href={naverPlaceUrl(f)} target="_blank" rel="noreferrer">네이버 리뷰·지도 ↗</a>
             <a className="btn" href={`https://map.kakao.com/?q=${encodeURIComponent(f.name)}`} target="_blank" rel="noreferrer">카카오맵</a>
             <button className="btn alert" onClick={onAlert}><span aria-hidden>🔔</span> 이 휴양림 빈자리 알림</button>
