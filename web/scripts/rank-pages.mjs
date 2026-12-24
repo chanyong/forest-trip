@@ -15,11 +15,11 @@ const pct = (v) => `${v}%`;
 const RATE = { unit: pct, counted: '집계 기준을 채운', valueOf: (r) => pct(r.value) };
 
 const TOPICS = [
-  { slug: 'weekend', name: '주말 예약률', heading: '주말 예약률 순위', campHeading: '주말 예약률이 높은 야영장', opts: { metric: 'weekend' }, filter: true, ...RATE },
-  { slug: 'weekday', name: '평일 예약률', heading: '평일 예약률 순위', campHeading: '평일 예약률이 높은 야영장', opts: { metric: 'weekday' }, filter: false, ...RATE },
+  { slug: 'weekend', name: '주말 예약률', heading: '주말 예약률 순위', campHeading: '주말 예약률이 높은 야영장', opts: { metric: 'weekend' }, ...RATE },
+  { slug: 'weekday', name: '평일 예약률', heading: '평일 예약률 순위', campHeading: '평일 예약률이 높은 야영장', opts: { metric: 'weekday' }, ...RATE },
   {
     slug: 'price', name: '주말 1박 요금', heading: '주말 1박 요금 낮은 순', campHeading: '비수기 주말 1박 요금이 낮은 야영장',
-    opts: { metric: 'price', minSample: 1 }, filter: true, head: '비수기 주말 1박', unit: won, counted: '요금표가 있는',
+    opts: { metric: 'price', minSample: 1 }, head: '비수기 주말 1박', unit: won, counted: '요금표가 있는',
     valueOf: (r) => `평균 ${won(r.value)}<div class="fsub">최저 ${won(r.min)}</div>`,
     note: '비수기 주말 1박 요금표 기준으로, 휴양림의 객실 요금 평균이 낮은 순서입니다.',
   },
@@ -117,7 +117,7 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
   };
 
   // 순위 페이지 하나(전국·지역·별점 공통)
-  const rankPage = ({ urlPath, trail, heading, place, region, summary, note, items, columns, camp, filter, topicNav, areaNav, subject = '숙소' }) => {
+  const rankPage = ({ urlPath, trail, heading, place, region, summary, note, items, columns, camp, topicNav, areaNav, subject = '숙소' }) => {
     const h1 = `${place} 자연휴양림 ${heading}`;
     const main = table(items, columns, !region);
     const crumb = crumbs(trail);
@@ -125,9 +125,9 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
     const sido = region && snapshot.forests.find((f) => f.sido === region.code)?.sidoName;
     const filters = [
       ...(sido ? [{ key: 'region', op: 'eq', value: sido }] : []),
-      { key: 'weekend', op: 'eq', value: filter },
+      { key: 'weekend', op: 'eq', value: true }, // 알림은 이미 쓰는 조건(지역·주말)만 보낸다
     ];
-    const label = `${place} 휴양림 ${filter ? '주말' : '평일'} 빈자리`;
+    const label = `${place} 휴양림 주말 빈자리`;
     return {
       urlPath,
       title: `${h1} · 숲가자`,
@@ -171,7 +171,7 @@ ${statsNotice({ asOf, excluded: excluded(region?.code) })}
       summary: summaryOf(topic, place, items), note: topic.note,
       columns: { head: topic.head || topic.name, value: topic.valueOf },
       camp: camps.length >= MIN_CAMP ? { heading: topic.campHeading, items: camps } : null,
-      filter: topic.filter, topicNav: topicLinks(region), areaNav: regionLinks(topic),
+      topicNav: topicLinks(region), areaNav: regionLinks(topic),
     });
   };
 
@@ -186,7 +186,7 @@ ${statsNotice({ asOf, excluded: excluded(region?.code) })}
       summary: `방문자 리뷰 ${MIN_REVIEWS}건 이상인 ${num(rated.length)}곳의 별점 가운데 값은 ${two(median(stars))}입니다. 가장 높은 곳은 ${edge(rated, Math.max(...stars), two)}이고, 가장 낮은 곳은 ${edge(rated, Math.min(...stars), two)}입니다.`,
       note: `네이버 지도 방문자 리뷰 기준 · ${esc(snapshot.naverAt)} 기준 · 방문자 리뷰 ${MIN_REVIEWS}건 이상인 ${num(rated.length)}곳 안에서 별점이 높은 순서입니다. 숙소·야영장을 나누지 않은 휴양림 전체의 값입니다.`,
       columns: { head: '별점', value: (r) => two(r.value), sampleHead: '방문자 리뷰 수' },
-      filter: true, topicNav: nationLinks, areaNav: [],
+      topicNav: nationLinks, areaNav: [],
     }));
   }
 

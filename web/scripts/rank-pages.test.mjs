@@ -113,6 +113,17 @@ test('제목·기준 시각·조회 기간·요약·알림·이동 링크', () =
   assert.equal(new Set([...p.values()].map((x) => x.description)).size, p.size, '설명이 모두 다르다');
 });
 
+test('알림 조건은 이미 쓰는 것만: 지역과 주말(true)', () => {
+  const pages = build().pages.filter((p) => p.urlPath !== '/rank/');
+  for (const p of pages) {
+    const attr = p.body.match(/data-alert="([^"]*)"/)[1].replace(/&quot;/g, '"');
+    const { label, filters } = JSON.parse(attr);
+    assert.deepEqual(filters.at(-1), { key: 'weekend', op: 'eq', value: true }, p.urlPath);
+    assert.ok(filters.every((f) => ['region', 'weekend'].includes(f.key)), p.urlPath);
+    assert.match(label, /주말 빈자리$/, p.urlPath);
+  }
+});
+
 test('요약 문장과 본문이 주제·지역마다 다르다', () => {
   const pages = build().pages.filter((p) => p.urlPath !== '/rank/');
   const summaries = pages.map((p) => strip(section(p.body, 'summary')));
