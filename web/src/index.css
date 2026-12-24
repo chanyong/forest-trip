@@ -579,3 +579,16 @@ main.wrap { padding-top: 20px; }
 .stay-ad p { margin: 0 0 4px; }
 .stay-note { font-size: 11px; color: var(--ink-3); }
 .ad-slot { min-height: 100px; margin-top: 10px; }
+
+/* 결과가 적을 때의 대안 칩, 조건에 맞는 객실 요금(이슈 #69) */
+.alts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.alts.center { justify-content: center; margin: 12px 0 0; }
+.alts-k { font-size: 13px; color: var(--ink-3); }
+.alts .chip { cursor: pointer; border-color: var(--brand-2); color: var(--brand); font-weight: 600; }
+@media (max-width: 640px) { .alts-k { flex: 1 1 100%; } .alts.center .alts-k { text-align: center; } }
+.ftable .c-price .gprice { display: inline-block; }
+.ftable .c-price .gp { display: block; }
+.ftable .c-price .gp-sep { display: none; }
+.big-room { font-weight: 600; color: var(--wait); }
+.gprice .big-room::before { content: '·'; margin: 0 2px; }
+.badge.big-room { background: var(--wait-soft); margin-left: 4px; }
