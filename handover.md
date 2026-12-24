@@ -83,7 +83,8 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | `components/MapView.tsx` | MapLibre(OpenFreeMap). 마커, 지도 영역 안 목록(빈자리/리뷰/요금 순 정렬), 팝업 |
 | `components/CalendarView.tsx`, `GridView.tsx` | 달력 히트맵과 날짜별 카드. 월간 그리드(가상 스크롤, CSV 내보내기) |
 | `components/ForestDrawer.tsx` | 휴양림 상세 팝업. 리뷰, 시설별 예약률·요금, 객실별 날짜 그리드, 숲나들e 예약 링크 |
-| `components/Summary.tsx` | 상단 요약 카드와 '최근 새로 열린 자리' 카드 |
+| `components/Summary.tsx` | 상단 요약 카드('이번 주말' 칸은 버튼: 누르면 이번 주말 조건 적용, 이슈 #68)와 '최근 새로 열린 자리' 카드 |
+| `lib/quick.mjs` | 첫 화면 빠른 조건 칩(이번 주말·다음 주말·수도권·4인 이상)과 '이번 주말' 날짜 범위(필터 '기간'과 같은 함수), 통계 페이지 링크(`stats-pages.json` 이 꺼지면 빈 목록). 칩은 필터 값을 그대로 읽고 쓴다. 요약 칸·칩·대안 칩은 방문 기록을 남기고 결과 위치로 스크롤(`App.tsx` `applyQuick`·`showResults`), 필터 막대 조작 중에는 움직이지 않는다 |
 | `components/Price.tsx`, `Rate.tsx`, `Reviews.tsx` | 요금 표시(숙소 6.9만 · 야영 3만), 예약률 막대, 네이버 리뷰 배지 |
 | `index.html` | 메타·OG·JSON-LD, status.json 조기 요청(`window.__statusReq`), 글꼴 비동기 로드, GA4(supgaja.com 호스트에서만 동작) |
 | `public/track.js`, `lib/track.mjs` | GA4 전환 이벤트(이슈 #11). track.js는 GA를 쓰는 모든 페이지(index·faq·privacy·terms·정적 생성 페이지)에서 불러와 `affiliate_click`(`data-ga-item`을 단 숲나들e 링크만. partner=foresttrip, item=`data-ga-item` 값: 상세 팝업·정적 휴양림 페이지의 예약 버튼은 휴양림 이름, 앱 안내문·바닥글의 숲나들e 링크는 `site`, 빈 값도 `site`), `outbound_click`(그 밖 외부 링크. 휴양림 홈페이지도 여기. link_url은 쿼리 없이), `feedback_open`(공통 의견 버튼), `alert_signup`(alerts.js가 보내는 `alert_subscribe`를 받아 method=email·site와 함께 보냄)을 보낸다. 링크 이벤트는 가운데 버튼으로 새 탭에 연 경우(`auxclick`)도 센다. 검색 `search`(search_term은 이메일·전화번호를 지우고 40자까지, results)는 앱이 입력이 1.5초 멈춘 뒤 보낸다. 주소(`?q=`)로 들어온 처음 검색어는 사용자가 바꾸기 전까지 보내지 않고(`searchStep`), 같은 검색어를 연달아 보내지 않는다(`trackSearch`). 주소의 검색어 `q`는 GA로 보내지 않는다: `index.html`이 GA config 앞에서 q 뺀 page_location을 `gtag('set')`하고(config 매개변수로 넣으면 이후 hit에 첫 주소가 고정되므로 쓰지 않음), referrer meta(`strict-origin`)로 사이트 안 이동 때 다음 페이지 page_referrer에 q가 넘어가지 않게 하고, track.js가 불러올 때와 `pushState`·`replaceState`·`popstate` 때마다 q 뺀 주소로 `gtag('set', {page_location})`, 래퍼가 event에 page_location이 없고 주소에 q가 있으면 q 뺀 주소를 넣는다(다른 매개변수·해시는 글자 그대로). 검사 `scripts/track.test.mjs` |
@@ -148,6 +149,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 12-24 | (#62) | 주간 스냅샷 `data/weekly` 와 순위 계산 모듈 `rank.mjs`. 화면 변화 없음, 첫 파일은 병합 뒤 첫 수집 때 생긴다 |
 | 12-24 | #63 | 주간 리포트 `/weekly/` 추가(주말·평일 예약률, 지역별, 요금, 새로 빈 자리, 전주 대비, 야영장, 네이버 별점). 통계 페이지 공용 모듈과 켜기·끄기 |
 | 12-24 | (이번 PR) | 이슈 #69(컨설팅 4·5·7 일부): 결과가 3곳 미만이면 표 위(빈 화면은 안내 상자 안)에 조건 하나를 바꿨을 때의 휴양림 수 칩(시설·다음 주말·이웃 지역·대기 포함·인원, 늘지 않으면 숨김)과 '이 조건 알림 받기'. 칩은 방문 기록을 남겨 뒤로 가기로 되돌아감. 객실 조건(시설·인원·편의)이 있으면 요금은 조건·날짜에 맞는 객실의 주말 최저가와 정원('45만원부터(10인실)', 정원이 요청의 2배 이상이면 '큰 객실'). 인원 범위(2~3·4~6·7인 이상, 주소 `pmax` 추가, 옛 `people=N` 호환). 알림 조건은 그대로라 범위의 상한은 알림에 반영하지 않는다 |
+| 12-24 | (이번 PR) | 이슈 #68 첫 화면: '이번 주말' 칸 누르기, 빠른 조건 칩, 조건 변경 뒤 결과로 이동(뒤로 가기로 복귀), 홈(앱·정적 본문)의 `/rank/`·`/stats/` 링크, 마지막 갱신 줄 강조와 좁은 화면 머리글 수집 시각 알약 잘림 수정 |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.
