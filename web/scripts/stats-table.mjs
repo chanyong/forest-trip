@@ -2,7 +2,7 @@
 // 휴양림 전체를 한 표로 그린다. 정렬·거르기는 public/stats.js 가 tr 의 data-* 로 한다.
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o), rating(별점·리뷰 수 열 켜짐) }
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, forestCell, statsNotice, hasRating } from './stats-pages.mjs';
+import { esc, num, kst, forestCell, statsNotice, hasRating, REBUILD } from './stats-pages.mjs';
 import { TYPES, DEFAULT_STATE, sortRows } from '../public/stats.js';
 
 const DAY = 864e5;
@@ -108,7 +108,7 @@ export function buildStatsTable(snap, weekly, ctx) {
   const body = `<p class="crumb"><a href="/">홈</a> › 휴양림 비교표</p>
 <h1>${h1}</h1>
 <p class="lead">기준 시각 ${asOf} · 조회 기간 ${range} 체크인(1박)</p>
-<p>빈자리 찾기는 날짜 조건으로 찾는 화면이고, 이 표는 조건 없이 전체를 비교합니다. 이 표는 하루 두 번 다시 만듭니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.</p>
+<p>빈자리 찾기는 날짜 조건으로 찾는 화면이고, 이 표는 조건 없이 전체를 비교합니다. ${REBUILD}</p>${ctx.rankPath ? `\n<p class="note"><a href="${ctx.rankPath}">휴양림 순위 보기</a></p>` : ''}
 <p class="note">예약률은 받는 칸이 ${MIN_SAMPLE}개 이상일 때만 숫자로 적습니다.${change ? ` 지난주 대비는 주간 리포트 기준(${md(change.monday)} 주와 그 전주)입니다.` : ''}${rating ? ` 네이버 별점·방문자 리뷰 수는 네이버 지도 방문자 리뷰 기준, ${esc(snap.naverAt)} 기준이며 별점은 방문자 리뷰 ${MIN_REVIEWS}건 이상인 곳만 적습니다.` : ''}</p>
 <style>${STYLE}</style>
 <div class="stats" data-kind="lodging">

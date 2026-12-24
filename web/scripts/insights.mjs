@@ -5,6 +5,8 @@
 export const MIN_CELLS = 300; // 이보다 칸 수가 적은 행은 비율을 보여 주지 않는다
 export const MIN_DAYS_FOR_SERIES = 2;
 
+import { REBUILD_LINE } from './stats-pages.mjs';
+
 const cellKind = (c) => (c === 'A' ? 'open' : c === 'F' ? 'full' : /^[1-9]$/.test(c) ? 'wait' : null);
 const blank = () => ({ open: 0, full: 0, wait: 0 });
 export const cells = (t) => t.open + t.full + t.wait;
@@ -106,6 +108,7 @@ export function insightsBody(ctx) {
 <h1>자연휴양림 빈자리 데이터 인사이트 (초판)</h1>
 <p class="lead">숲가자가 직접 모은 예약 상태를 요일·월·지역별로 집계했습니다. 지금 조회되는 체크인 날짜 ${esc(ctx.rangeText)}의 ${num(n)}칸(휴양림 ${ctx.forestCount}곳의 객실·야영 자리 × 날짜)을 계산했고, 빌드 때마다 새로 계산합니다.</p>
 <p class="stamp">마지막 갱신 ${esc(kstTime)} · 출처 숲나들e 월별 예약현황을 숲가자가 집계 · 1박 체크인 기준</p>
+${REBUILD_LINE}
 
 <h2>읽기 전에: 기간과 한계</h2>
 <ul>

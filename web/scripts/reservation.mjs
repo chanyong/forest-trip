@@ -5,6 +5,7 @@
 //  - 연도 비교는 경쟁률만 한다(신청 수는 보도마다 '명'·'건' 단위가 달라 싣지 않는다).
 //  - 공립·사립 오픈 규칙은 수집한 예약정책 값을 policy.mjs 로 계산한다(손으로 옮기지 않는다).
 //  - '공식' 표현, 광고·제휴·예약 대행 표현, 미결제분 선착순 풀림 알림 안내는 넣지 않는다.
+import { REBUILD_LINE } from './stats-pages.mjs';
 import { policyInfo } from '../src/lib/policy.mjs';
 
 /** 사람이 숲나들e 안내·산림청 자료를 읽고 확인한 날 */
@@ -190,6 +191,7 @@ ${cal.map((r) => `<tr><td style="white-space:nowrap"><b>${esc(mdw(r.date))}</b><
 <h1>자연휴양림 예약 오픈·추첨 일정</h1>
 <p class="lead">예약이 언제 열리는지, 추첨은 언제인지 숲나들e 안내를 기준으로 날짜를 계산해 정리했습니다. 이번 달·다음 달 달력, 국립·공립·사립 구분, 성수기 추첨 경쟁률 기록을 한곳에 모았습니다.</p>
 <p class="stamp">안내 확인일 ${CHECKED} · 휴양림별 규칙은 마지막 수집 ${esc(c.kstTime)} 기준 · 출처 숲나들e 안내·산림청 보도자료</p>
+${REBUILD_LINE}
 <div class="note">일정은 숲나들e 안내가 바뀌면 달라질 수 있습니다. 예약 직전에 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e 공지사항</a>을 확인하세요. 확인하지 못한 규칙은 '확인 필요'로 적었습니다.</div>
 
 <h2>${m1}월·${m2}월 달력 (오늘 이후)</h2>

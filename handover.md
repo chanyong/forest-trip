@@ -58,8 +58,9 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 - `crawl.mjs`는 `master`, `naver`, `prices` 파일을 읽어 `status.json`에 합친다. 합치는 값은 forest.naver, forest.booking(예약률), goods.pr(요금), forest.policy(예약 오픈 정책, 2026-10-30 추가)다.
 - **빌드 때 정적 생성**(`web/scripts/build-static.mjs`, `npm run build` 마지막 단계): 수집 봇의 data 커밋마다 Vercel 이 다시 빌드하므로 "수집 때마다" 새로 만들어진다. 저장소에는 커밋하지 않는다(dist 에만 생성).
   - `/alerts-feed.json` 빈자리 이메일 알림 피드(아래 '빈자리 이메일 알림' 장)
-  - `/forest/` 전체 목록, `/forest/<insttId>` 휴양림별 페이지(고유 데이터가 있는 곳만: 객실·사이트와 수집된 날짜 상태가 있는 휴양림. 판단은 `web/src/lib/forest-pages.mjs`(앱 화면의 "휴양림 페이지" 버튼도 같은 판단). 객실 데이터가 없는 곳은 페이지·sitemap 없이 링크가 앱 화면 `/?forest=<id>`로 간다. 2026-12-21 기준 184곳, 용봉산 1곳 제외. 빌드 로그에 건너뜀 수와 이름이 찍힌다, 이슈 #51)(날짜별 빈자리, 최근 새로 빈 자리, 예약 오픈 안내, 같은 지역 휴양림 링크, LodgingBusiness·BreadcrumbList JSON-LD)
-  - `/vacancy/<지역>/`, `/vacancy/<지역>/this-weekend/`, `/vacancy/<지역>/next-weekend/` 지역·시기 랜딩 29개(지역 slug: all, gyeonggi, gangwon, chungbuk, chungnam, jeonbuk, jeonnam, gyeongbuk, gyeongnam, jeju)
+  - `/forest/` 전체 목록, `/forest/<insttId>` 휴양림별 페이지(고유 데이터가 있는 곳만: 객실·사이트와 수집된 날짜 상태가 있는 휴양림. 판단은 `web/src/lib/forest-pages.mjs`(앱 화면의 "휴양림 페이지" 버튼도 같은 판단). 객실 데이터가 없는 곳은 페이지·sitemap 없이 링크가 앱 화면 `/?forest=<id>`로 간다. 2026-12-21 기준 184곳, 용봉산 1곳 제외. 빌드 로그에 건너뜀 수와 이름이 찍힌다, 이슈 #51)(날짜별 빈자리, 최근 새로 빈 자리, 예약 규칙(입·퇴실, 최대 숙박, 예약 오픈 안내), 객실 구성·정원별 요금표(`web/scripts/forest-rooms.mjs`, 모든 휴양림 페이지), 주말 예약률 순위 한 줄(`web/scripts/forest-rank.mjs`, `rank()` 재사용, 통계 페이지를 끄면 빠짐), 같은 지역 휴양림 링크, LodgingBusiness·BreadcrumbList JSON-LD)
+  - `/vacancy/<지역>/`, `/vacancy/<지역>/this-weekend/`, `/vacancy/<지역>/next-weekend/` 지역·시기 랜딩 29개(지역 slug: all, gyeonggi, gangwon, chungbuk, chungnam, jeonbuk, jeonnam, gyeongbuk, gyeongnam, jeju). 소제목, 이동 경로(`BreadcrumbList`), 나열한 휴양림의 `ItemList` JSON-LD 포함(#51)
+  - 수집값 정적 페이지(휴양림·목록·지역·시즌·허브·예약 일정·인사이트·순위·비교표)에는 '하루 두 번 다시 만듭니다' 한 줄이 한 번씩 들어간다. 문구는 `web/scripts/stats-pages.mjs` 의 `REBUILD` 한 곳(#61 결정 6)
   - `/season/<시즌>/`(가을·겨울·연말연시·봄·여름 큐레이션 랜딩, 이슈 #36)와 `/hub/capital/`·`/hub/kids/`·`/hub/camping/`(수도권 근교 비교·가족(4~6인) 숙소 비교(주소는 /hub/kids/ 유지)·야영장 유형별 허브). 코드는 `web/scripts/curation.mjs`, 시즌 틀은 그 안의 `SEASONS` 배열(체크인 범위 from~to, 노출 구간 show, 시설 kinds, 한계 문구 limit). 노출 구간 밖이거나 수집 범위에 체크인 날짜가 없으면 페이지·sitemap·내부 링크가 모두 빠진다(수집 시각 기준이라 빌드 때마다 자동). 새 시즌은 `SEASONS`에 한 줄 추가. 반려견 허브는 공식 확인 출처가 없어 만들지 않았다
   - `/sitemap.xml`(위 페이지 포함 약 220개 URL, `public/sitemap.xml`은 대체용), `faq.html` 의 FAQPage JSON-LD(질문·답 원문에서 생성)
   - `/llms.txt` AI 검색용 요약(무엇을·어디서·얼마나 자주 모으는지, 주요 페이지·데이터 JSON 링크, 상태 코드, 지역별 빈자리 휴양림 수). 본문은 `web/scripts/llms.mjs`, 검사는 `scripts/llms.test.mjs`
@@ -154,6 +155,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 12-24 | #64 | 상시 순위 `/rank/` 추가(전국·지역별 주말·평일 예약률과 주말 요금, 네이버 별점). `/vacancy/<지역>/`·`/insights/` 에 순위 링크 |
 | 12-24 | #72 | 이슈 #67 빠른 보기: 예약 버튼을 휴양림별 숲나들e 주소로(정적 휴양림 페이지도), 객실 날짜 칸 누르기·안내 패널·복사·범례·키보드 조작, 모바일에서 객실 표를 지도보다 위·누르는 영역 40px 이상·버튼 44px. 알림 종류·추적 이벤트·수집은 그대로. 숲나들e 로그인 화면은 확인하지 못해 메뉴 이름·누를 순서는 안내에 쓰지 않음 |
 | 12-24 | #65 | 통계 조회 화면 `/stats/`(휴양림 전체 비교표: 정렬·지역/운영/이름 거르기·숙소/야영장, 주소에 상태 저장) |
+| 12-24 | (이번 PR) | 이슈 #51(컨설팅 9번): 휴양림 페이지에 객실 구성·정원별 요금표·예약 규칙·순위 한 줄, 지역 빈자리 페이지에 소제목·이동 경로·목록 구조 정보, 수집값 페이지에 '하루 두 번' 안내, `/rank/` 전국 쪽과 `/stats/` 상호 링크. 새 주소 없음. 유형 표는 '시설 안내'(상위 30곳)에서 모든 휴양림의 '객실 구성·요금표'로 옮김 |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.
