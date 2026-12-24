@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { rank } from '../src/lib/rank.mjs';
 import { similarity } from './similarity.mjs';
-import { statsEnabled, readWeekly } from './stats-pages.mjs';
+import { statsEnabled, ratingEnabled, readWeekly } from './stats-pages.mjs';
 import { weekName, buildWeeklyReport, buildWeeklyPages } from './weekly-report.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,13 +71,13 @@ test('표의 순위와 값은 rank() 결과와 같다', () => {
   const pct = (r) => `${r.value}%`;
   assert.deepEqual(rows(section(body, 'weekend')), expected(snap, { metric: 'weekend', kind: '01' }, pct));
   assert.deepEqual(rows(section(body, 'weekday')), expected(snap, { metric: 'weekday', kind: '01' }, pct));
-  assert.deepEqual(rows(section(body, 'open')), expected(snap, { metric: 'open', kind: '01' }, pct));
+  assert.deepEqual(rows(section(body, 'open')), expected(snap, { metric: 'open', kind: '01' }, (r) => `${r.value}% 남은 자리 ${r.open}건`));
   assert.deepEqual(rows(section(body, 'price')), expected(snap, { metric: 'price', kind: '01', minSample: 1 }, (r) => `평균 ${won(r.value)} 최저 ${won(r.min)}`));
   assert.deepEqual(rows(section(body, 'fresh')), expected(snap, { metric: 'fresh' }, (r) => `${r.value}건`));
   assert.deepEqual(rows(section(body, 'region')), REGIONS.flatMap((g) => expected(snap, { metric: 'weekend', kind: '01', sido: g.code }, pct, 3)));
   assert.match(textOf(section(body, 'open')), /남은 자리/);
   assert.match(textOf(section(body, 'price')), /비수기 주말 1박/);
-  assert.match(textOf(body), /뺀 곳: 숙소 1곳/);
+  assert.match(body, /뺀 곳: 숙소 1곳/);
 });
 
 test('100% 가 여럿이면 곳 수로 묶어 먼저 보여 준다', () => {
@@ -111,11 +111,11 @@ test('새로 빈 자리는 담긴 시작 시각으로 적고 72시간이라고 �
   assert.doesNotMatch(r.body + r.description, /72시간/);
 });
 
-test('단정·공식 표현, 내부 용어, 네이버 별점이 없다', () => {
+test('단정·공식 표현, 내부 용어가 없다', () => {
   const s = snapshot('2026-12-21', base());
   const r = buildWeeklyReport(s, snapshot('2026-12-14', base(), { week: '2026-W51' }), CTX);
   const all = textOf(r.body) + r.body.match(/<section class="stats-notice">[\s\S]*?<\/section>/)[0] + r.description + r.title;
-  assert.doesNotMatch(all, /인기|최고|가장 좋|(?<!비)공식 |네이버|별점|metric|sample|표본/);
+  assert.doesNotMatch(all, /인기|최고|가장 좋|(?<!비)공식 |metric|sample|표본/);
   assert.match(all, /\(대기 \+ 예약완료\) ÷ \(예약가능 \+ 대기 \+ 예약완료\)/);
   assert.match(all, /지난 기간의 실적이 아닙니다/);
   assert.match(all, /비공식/);
@@ -183,8 +183,54 @@ test('설정 읽기와 스냅샷 폴더 읽기', (t) => {
   assert.deepEqual(readWeekly(w).map((s) => s.week), ['2026-W53', '2027-W01']);
 });
 
+// 네이버 별점: 리뷰 100건 미만인 F01 은 빠진다
+const rated = () => snapshot('2026-12-21', base().map((f, i) => ({ ...f, naver: [Math.round((4 + (i % 7) / 10) * 100) / 100, i ? 100 + i : 99, 3] })), { naverAt: '2026-10-26' });
+const RATING_WORDS = /별점|네이버/;
+
+test('네이버 별점 구역: 값·순위는 rank() 와 같고 출처·기준일·조건·대상 곳 수를 적는다', () => {
+  const snap = rated();
+  const sec = section(buildWeeklyReport(snap, null, { ...CTX, rating: true }).body, 'rating');
+  const want = rank(snap, { metric: 'rating' }).items.filter((r) => r.rank <= 10).slice(0, 20).map((r) => ({ id: r.id, rank: r.rank, value: String(r.value.toFixed(2)) }));
+  assert.ok(want.length >= 10 && !want.some((r) => r.id === 'F01'));
+  assert.deepEqual(rows(sec), want);
+  const text = textOf(sec);
+  assert.match(text, /네이버 별점 상위 10/);
+  assert.match(text, /네이버 지도 방문자 리뷰 기준/);
+  assert.match(text, /2026-10-26 기준/);
+  assert.match(text, /방문자 리뷰 100건 이상인 24곳 안에서/);
+  assert.match(text, /방문자 리뷰 수/);
+  assert.doesNotMatch(sec, /naver\.com|naver\.me/);
+});
+
+test('네이버 별점 구역: 설정을 끄거나 옛 스냅샷이면 별점·네이버가 어디에도 없다', () => {
+  const { naverAt, ...old } = rated();
+  const none = snapshot('2026-12-21', base(), { naverAt });
+  for (const [snap, ctx] of [[rated(), { ...CTX, rating: false }], [old, { ...CTX, rating: true }], [none, { ...CTX, rating: true }]]) {
+    const r = buildWeeklyReport(snap, null, ctx);
+    assert.equal(section(r.body, 'rating'), '');
+    assert.doesNotMatch(r.body + r.description + r.title + JSON.stringify(r.jsonld), RATING_WORDS);
+  }
+});
+
+test('별점 스위치는 통계 스위치와 별개이고, 통계가 꺼지면 함께 꺼진다', (t) => {
+  const conf = path.join(tmp(t), 'c.json');
+  for (const [c, want] of [[{ enabled: true, naverRating: true }, true], [{ enabled: true, naverRating: false }, false], [{ enabled: false, naverRating: true }, false], [{ enabled: true }, false]]) {
+    fs.writeFileSync(conf, JSON.stringify(c));
+    assert.equal(ratingEnabled(conf), want, JSON.stringify(c));
+  }
+});
+
+test('빌드: naverRating 이 false 면 주간 리포트에 별점·네이버가 없고 나머지는 남는다', (t) => {
+  const on = build(t, { enabled: true, snapshots: [rated()] });
+  assert.match(on.read('weekly/2026-W52/index.html'), /네이버 별점 상위 10/);
+  const off = build(t, { enabled: true, naverRating: false, snapshots: [rated()] });
+  const html = off.read('weekly/2026-W52/index.html');
+  assert.doesNotMatch(html, RATING_WORDS);
+  assert.match(html, /data-sec="weekend"/);
+});
+
 // 실제 build-static.mjs 를 임시 폴더로 돌려 설정·스냅샷에 따른 결과물을 본다
-function build(t, { enabled, snapshots }) {
+function build(t, { enabled, snapshots, naverRating = true }) {
   const d = tmp(t);
   const dist = path.join(d, 'dist'), weekly = path.join(d, 'weekly'), conf = path.join(d, 'stats.json');
   fs.mkdirSync(dist);
@@ -193,7 +239,7 @@ function build(t, { enabled, snapshots }) {
   fs.writeFileSync(path.join(dist, 'faq.html'), '<!--FAQ_JSONLD-->');
   fs.writeFileSync(path.join(dist, 'about.html'), '{{FOREST_COUNT}}');
   for (const s of snapshots) fs.writeFileSync(path.join(weekly, `${s.week}.json`), JSON.stringify(s));
-  fs.writeFileSync(conf, JSON.stringify({ enabled }));
+  fs.writeFileSync(conf, JSON.stringify({ enabled, naverRating }));
   execFileSync(process.execPath, [path.join(WEB, 'scripts/build-static.mjs')], {
     env: { ...process.env, SUPGAJA_DIST: dist, SUPGAJA_WEEKLY_DIR: weekly, SUPGAJA_STATS_FILE: conf }, stdio: 'pipe',
   });

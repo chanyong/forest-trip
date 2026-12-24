@@ -7,10 +7,17 @@ import { MIN_SAMPLE } from '../src/lib/rank.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+const CONFIG = path.join(WEB, 'src/lib/stats-pages.json');
+const config = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
 /** 통계 페이지 전체 스위치. false 면 페이지, sitemap·llms.txt 줄, 내부 링크를 모두 만들지 않는다 */
-export function statsEnabled(file = path.join(WEB, 'src/lib/stats-pages.json')) {
-  return JSON.parse(fs.readFileSync(file, 'utf8')).enabled === true;
-}
+export const statsEnabled = (file = CONFIG) => config(file).enabled === true;
+
+/** 네이버 별점 순위·열만 끄는 스위치(이용 조건 미확인, 이슈 #61). 통계 페이지가 꺼져 있으면 함께 false */
+export const ratingEnabled = (file = CONFIG) => statsEnabled(file) && config(file).naverRating === true;
+
+/** 별점을 담은 스냅샷인지(옛 파일에는 naver·naverAt 이 없다) */
+export const hasRating = (snapshot) => !!snapshot.naverAt && snapshot.forests.some((f) => f.naver);
 
 /** data/weekly 의 스냅샷을 오래된 주부터. 폴더가 없으면 빈 배열, 깨진 파일은 건너뛴다(빌드는 계속) */
 export function readWeekly(dir) {
@@ -48,8 +55,8 @@ export function topRows(items, { top = 10, max = 20 } = {}) {
  */
 export function rankTable({ rows, cut = 0, valueHead, value, name, sampleHead = '집계한 칸 수' }) {
   if (!rows.length) return '<p class="note">해당하는 곳이 없습니다.</p>';
-  return `<div style="overflow-x:auto"><table><thead><tr><th>순위</th><th>휴양림</th><th>지역</th><th>${esc(valueHead)}</th><th>${esc(sampleHead)}</th></tr></thead><tbody>
-${rows.map((r) => `<tr data-id="${esc(r.id)}"><td>${r.rank}</td><td>${name(r)}</td><td>${esc(r.sidoName)} ${esc(r.sigungu)}</td><td class="val">${value(r)}</td><td>${num(r.sample)}</td></tr>`).join('\n')}
+  return `<div style="overflow-x:auto;margin-top:8px"><table class="rank"><thead><tr><th>순위</th><th>휴양림</th><th>지역</th><th>${esc(valueHead)}</th><th>${esc(sampleHead)}</th></tr></thead><tbody>
+${rows.map((r) => `<tr data-id="${esc(r.id)}"><td>${r.rank}</td><td>${name(r)}</td><td class="reg">${esc(r.sidoName)}<br>${esc(r.sigungu)}</td><td class="val">${value(r)}</td><td>${num(r.sample)}</td></tr>`).join('\n')}
 </tbody></table></div>${cut ? `\n<p class="fsub">같은 순위 ${num(cut)}곳을 더 표에서 줄였습니다.</p>` : ''}`;
 }
 
