@@ -1,0 +1,96 @@
+// 이슈 #68: 첫 화면의 빠른 조건 칩, 이번 주말 칸, 통계 페이지 링크. 실행: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { changesFilters, quickChips, statsLinks, weekendRange } from '../src/lib/quick.mjs';
+
+const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// 2026-12-24 는 목요일
+const base = { from: '2026-12-24', to: '2027-02-28', weekend: false, sidos: [], people: 0, pmax: 0 };
+const chips = (f, b = base) => Object.fromEntries(quickChips(f, b).map((c) => [c.key, c]));
+
+test('이번 주말·다음 주말은 금~토 체크인이다', () => {
+  assert.deepEqual(weekendRange(base.from, base.to, 0), { from: '2026-12-25', to: '2026-12-26' });
+  assert.deepEqual(weekendRange(base.from, base.to, 1), { from: '2027-01-01', to: '2027-01-02' });
+});
+
+test('토요일·일요일에 시작해도 지난 날짜가 들어가지 않는다', () => {
+  assert.deepEqual(weekendRange('2026-12-26', base.to, 0), { from: '2026-12-26', to: '2026-12-26' });
+  assert.deepEqual(weekendRange('2026-12-27', base.to, 0), { from: '2027-01-01', to: '2027-01-02' });
+});
+
+test('수집 기간 끝을 넘지 않는다', () => {
+  assert.deepEqual(weekendRange('2026-12-24', '2026-12-25', 0), { from: '2026-12-25', to: '2026-12-25' });
+  assert.deepEqual(weekendRange('2026-12-24', '2026-12-26', 1), { from: '2026-12-26', to: '2026-12-26' });
+});
+
+test('칩은 넷이고 처음에는 아무것도 눌리지 않았다', () => {
+  const list = quickChips(base, base);
+  assert.deepEqual(list.map((c) => c.label), ['이번 주말', '다음 주말', '수도권', '4인 이상']);
+  assert.ok(list.every((c) => !c.pressed));
+});
+
+test('칩을 누르면 조건이 적용되고, 다시 누르면 풀린다', () => {
+  for (const key of ['w0', 'w1', 'capital', 'p4']) {
+    const on = { ...base, ...chips(base)[key].patch };
+    assert.equal(chips(on)[key].pressed, true, key);
+    const off = { ...on, ...chips(on)[key].patch };
+    assert.deepEqual(off, base, key);
+  }
+});
+
+test('칩의 조건은 필터 값 그대로다', () => {
+  const c = chips(base);
+  assert.deepEqual(c.w0.patch, { from: '2026-12-25', to: '2026-12-26', weekend: true });
+  assert.deepEqual(c.capital.patch, { sidos: ['1'] });
+  assert.deepEqual(c.p4.patch, { people: 4, pmax: 0 });
+});
+
+test('필터에서 다르게 고르면 눌림이 풀린다', () => {
+  assert.equal(chips({ ...base, sidos: ['1', '2'] }).capital.pressed, false);
+  assert.equal(chips({ ...base, people: 6 }).p4.pressed, false);
+  assert.equal(chips({ ...base, people: 4, pmax: 6 }).p4.pressed, false);
+  assert.equal(chips({ ...base, from: '2026-12-25', to: '2026-12-26' }).w0.pressed, false); // 주말·연휴만이 꺼짐
+});
+
+test('바뀌는 값이 없으면 방문 기록을 남기지 않도록 알려 준다', () => {
+  assert.equal(changesFilters(base, { sidos: [] }), false);
+  assert.equal(changesFilters(base, { weekend: false, people: 0 }), false);
+  assert.equal(changesFilters(base, { sidos: ['1'] }), true);
+  assert.equal(changesFilters(base, { weekend: true }), true);
+});
+
+test('통계 링크는 설정이 꺼지면 없다', () => {
+  assert.deepEqual(statsLinks({ enabled: true }).map((l) => l.href), ['/rank/', '/stats/']);
+  assert.deepEqual(statsLinks({ enabled: false }), []);
+});
+
+// 홈의 JS 없이 읽히는 본문(HOME_STATIC)을 임시 폴더에 빌드해 본다
+function home(t, enabled) {
+  const d = fs.mkdtempSync(path.join(tmpdir(), 'quick-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const dist = path.join(d, 'dist'), conf = path.join(d, 'stats.json');
+  fs.mkdirSync(dist);
+  fs.writeFileSync(path.join(dist, 'index.html'), '<!--HOME_STATIC-->');
+  fs.writeFileSync(path.join(dist, 'faq.html'), '<!--FAQ_JSONLD-->');
+  fs.writeFileSync(path.join(dist, 'about.html'), '{{FOREST_COUNT}}');
+  fs.writeFileSync(conf, JSON.stringify({ enabled, naverRating: false }));
+  execFileSync(process.execPath, [path.join(WEB, 'scripts/build-static.mjs')], {
+    env: { ...process.env, SUPGAJA_DIST: dist, SUPGAJA_STATS_FILE: conf }, stdio: 'pipe',
+  });
+  return fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+}
+
+test('홈 정적 본문: 켜져 있으면 순위·비교표 링크가 있다', (t) => {
+  const h = home(t, true);
+  assert.match(h, /href="\/rank\/"/);
+  assert.match(h, /href="\/stats\/"/);
+});
+
+test('홈 정적 본문: 꺼져 있으면 순위·비교표 링크가 없다', (t) => {
+  assert.doesNotMatch(home(t, false), /href="\/(rank|stats)\/"/);
+});

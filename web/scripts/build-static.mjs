@@ -522,6 +522,7 @@ ${list.slice(0, 80).map(({ f, byDate }) => `<tr><td><a href="${forestUrl(f)}"><b
 <h2 style="font-size:18px;color:#1d2420">이용 방법</h2>
 <ol style="padding-left:20px"><li>지역과 기간(예: 이번 주말)을 고릅니다.</li><li>숙소와 야영장 중 원하는 것과 인원을 정합니다.</li><li>목록·지도·달력·월간 그리드로 빈자리를 확인하고, 예약은 숲나들e에서 합니다.</li></ol>
 <p>바로 가기: <a href="/vacancy/all/this-weekend/">이번 주말 빈자리</a> · <a href="/vacancy/all/next-weekend/">다음 주말 빈자리</a> · <a href="/forest/">휴양림 전체 목록</a></p>
+${statsEnabled(STATS_FILE) ? '<p>지금 예약률이 높은 곳이 궁금하면: <a href="/rank/">휴양림 순위</a> · <a href="/stats/">전체 비교표</a></p>' : ''}
 ${cur.pages.length ? `<p>시즌·테마 모음: ${cur.pages.map((p) => `<a href="${p.urlPath}">${esc(p.name)}</a>`).join(' · ')}</p>` : ''}
 <h2 style="font-size:18px;color:#1d2420">지역별 휴양림</h2>
 ${regionLists}
