@@ -57,9 +57,13 @@ test('요금표 값은 모든 휴양림에서 goods 를 직접 센 값과 같다
 
 test('객실 구성·요금표: 숙소와 야영장을 나누고, 표는 감싼 영역 안에 있다', () => {
   const f = { goods: [good('01', 4, [42000, 60000, 60000, 60000], { area: '39㎡' }), good('01', 6, [49000, 70000, 70000, 70000]), good('02', 4, undefined)] };
-  const html = roomsSection(f);
+  const html = roomsSection(f, '2026-12-24T02:57:57Z');
   const text = strip(html);
   assert.match(text, /객실 구성·요금표/);
+  // 출처·수집일·실제 결제 금액 고지(#51 검토 의견): 표가 휴양림 페이지 전체에 나가므로 구역 안에 둔다
+  assert.match(text, /출처: 숲나들e에 공개된 객실 목록·요금표\. 수집일 2026-12-24\./);
+  assert.match(text, /실제 결제 금액은 숲나들e에서 확인하세요/);
+  assert.match(text, /숲나들e와 무관한 비공식 안내/);
   assert.match(text, /요금표 기준/);
   assert.match(text, /성수기 기간은 수집 자료에 없/);
   // 수량은 수집한 객실만 센다(#22 표본 검수: 20곳 중 4곳에서 등록 시설보다 적었다)

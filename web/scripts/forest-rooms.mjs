@@ -1,5 +1,5 @@
 // 휴양림 상세의 '객실 구성·요금표'와 '예약 규칙' (이슈 #51). 수집한 객실 목록·요금표·예약정책에 있는 값만 쓴다.
-import { forestFacts, range, won, areaNum, allPrices, esc } from './forest-detail.mjs';
+import { forestFacts, range, won, areaNum, allPrices, esc, kstDate } from './forest-detail.mjs';
 
 const KIND_NAME = { '01': '숙소', '02': '야영장' };
 const UNIT = { '01': '실', '02': '곳' };
@@ -48,11 +48,11 @@ function priceTable(k, gs) {
 }
 
 /** 객실 구성과 정원별 요금표. 숙소와 야영장을 나눈다. 객실 목록이 없으면 빈 문자열 */
-export function roomsSection(f) {
+export function roomsSection(f, generatedAt) {
   const { kinds, byKind } = forestFacts(f);
   if (!kinds.length) return '';
   return `<h2>객실 구성·요금표</h2>
-<p class="fsub">요금표 기준 1박 요금(원)입니다. 성수기 기간은 수집 자료에 없어 숲나들e에서 확인하세요. 수량은 숲가자가 수집한 객실·사이트 기준이라 수련장·강의실 등 일부 시설이 빠졌을 수 있습니다.</p>
+<p class="fsub">출처: 숲나들e에 공개된 객실 목록·요금표. 수집일 ${kstDate(generatedAt)}. 요금표 기준 1박 요금(원)이며 실제 결제 금액은 숲나들e에서 확인하세요. 숲나들e와 무관한 비공식 안내입니다. 성수기 기간은 수집 자료에 없어 숲나들e에서 확인하세요. 수량은 숲가자가 수집한 객실·사이트 기준이라 수련장·강의실 등 일부 시설이 빠졌을 수 있습니다.</p>
 ${kinds.map((k) => `<h3>${KIND_NAME[k]}</h3>\n${typeTable(k, byKind[k].classes)}\n${priceTable(k, byKind[k].gs)}`).join('\n')}`;
 }
 

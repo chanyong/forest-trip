@@ -2,6 +2,7 @@
 import { chromium, webkit, firefox } from 'playwright-core';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { checkLink, foresttripFormatError, isForesttrip } from './links.mjs';
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const OUT = fileURLToPath(new URL('./out/', import.meta.url)); fs.mkdirSync(OUT, { recursive: true });
@@ -31,9 +32,12 @@ const ENGINES = { chromium, webkit, firefox };
 // 점검이 GA4 방문으로 찍히지 않게 GA 로 가는 요청을 막는다(이슈 #48). 모든 컨텍스트에 적용하고, 막은 건수를 끝에 출력한다. abort 하면 콘솔 오류가 점검 결과에 섞이므로 빈 응답으로 대신한다.
 const GA_RE = /^https?:\/\/([^/]+\.)?(googletagmanager\.com|google-analytics\.com|analytics\.google\.com|stats\.g\.doubleclick\.net)\//i;
 const gaBlocked = {};
+// 숲나들e 로는 점검이 요청을 보내지 않는다(이슈 #75). 페이지가 스스로 보내는 요청이 있으면 여기서 막고 끝에 주소를 출력한다.
+const ftBlocked = [];
 async function newCtx(b, opts) {
   const ctx = await b.newContext(opts);
   await ctx.route((url) => GA_RE.test(url.href), (r) => { const h = new URL(r.request().url()).host; gaBlocked[h] = (gaBlocked[h] || 0) + 1; return /\/gtag\/js|\.js(\?|$)/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }) : r.fulfill({ status: 204 }); });
+  await ctx.route((url) => isForesttrip(url.href), (r) => { ftBlocked.push(r.request().url()); return r.fulfill({ status: 204 }); });
   return ctx;
 }
 const MATRIX = process.env.QUICK
@@ -214,20 +218,28 @@ async function interactionChecks(b) {
   await p.locator('.ftable .preview').first().click(); await p.waitForSelector('.drawer'); await grab();
   // 같은 호스트는 최대 3개만, 간격을 두고 검사(429 요청 제한 회피)
   const perHost = {};
+  let formatOnly = 0;
   for (const h of hrefs) {
+    if (isForesttrip(h)) {
+      formatOnly++;
+      const bad = foresttripFormatError(h);
+      if (bad) log('Minor', '링크', W, `형식 오류(${bad}) ${h}`);
+      continue;
+    }
     const host = (() => { try { return new URL(h).host; } catch { return ''; } })();
     if (host && !host.includes('localhost') && (perHost[host] = (perHost[host] || 0) + 1) > 3) continue;
     await new Promise((s) => setTimeout(s, 400));
     if (/^(tel|mailto):/.test(h)) { if (!/^tel:[\d-]+$|^mailto:.+@/.test(h)) log('Minor', '링크', W, `형식 오류 ${h}`); continue; }
     if (/^javascript:|#$/.test(h)) { log('Minor', '링크', W, `임시 링크 ${h}`); continue; }
     try {
-      const rr = await fetch(h, { method: 'GET', redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
-      if (rr.status === 429) console.log(`  (요청 제한 429, 링크 판정 보류) ${h}`);
-      else if (rr.status === 401 && h.includes('foresttrip.go.kr/rep/or/sssn/')) console.log(`  (로그인 필요 페이지, 정상) ${h}`);
+      const rr = await checkLink(h);
+      if (rr.skipped) { formatOnly++; if (rr.error) log('Minor', '링크', W, `형식 오류(${rr.error}) ${h} → ${rr.skipped}`); }
+      else if (rr.status === 429) console.log(`  (요청 제한 429, 링크 판정 보류) ${h}`);
       else if (rr.status >= 400) log('Major', '링크', W, `깨진 링크 ${rr.status} ${h}`);
     } catch (e) { log('Major', '링크', W, `접속 실패 ${h} ${e.message}`); }
   }
   console.log(`링크 ${hrefs.size}개 검사`);
+  console.log(`숲나들e 링크 ${formatOnly}개는 요청 없이 형식만 확인`);
 
   // 혼합 콘텐츠
   const http = await p.evaluate(() => [...document.querySelectorAll('[src],[href]')].map((e) => e.src || e.href).filter((u) => /^http:\/\//.test(u)));
@@ -245,12 +257,15 @@ async function interactionChecks(b) {
   for (const [name, o] of [['iPhone 15', VP['iPhone 15']], ['폰 가로', VP['폰 가로']]]) {
     const c = await newCtx(b, { ...o, locale: 'ko-KR' });
     const q = await c.newPage();
-    await q.goto(`${BASE}/?sidos=1`, { waitUntil: 'networkidle' });
-    await q.locator('.ftable .preview').first().click();
-    await q.waitForSelector('.drawer');
-    const close = await q.evaluate(() => { const b = document.querySelector('.drawer [aria-label=닫기]').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; });
-    if (!close) log('Major', '모바일', `chromium/${name}`, '상세 팝업 닫기 버튼이 화면 밖');
-    await q.screenshot({ path: `${OUT}drawer_${name.replace(/[^\w가-힣]+/g, '_')}.png` });
+    // 여기서 누르기가 실패해도 점검이 중간에 끝나지 않고 나머지 엔진과 요약까지 간다
+    try {
+      await q.goto(`${BASE}/?sidos=1`, { waitUntil: 'networkidle' });
+      await q.locator('.ftable .preview').first().click();
+      await q.waitForSelector('.drawer');
+      const close = await q.evaluate(() => { const b = document.querySelector('.drawer [aria-label=닫기]').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; });
+      if (!close) log('Major', '모바일', `chromium/${name}`, '상세 팝업 닫기 버튼이 화면 밖');
+      await q.screenshot({ path: `${OUT}drawer_${name.replace(/[^\w가-힣]+/g, '_')}.png` });
+    } catch (e) { log('Critical', '모바일', `chromium/${name}`, `상세 팝업 점검 실패: ${e.message.slice(0, 200)}`); }
     await c.close();
   }
 }
@@ -270,4 +285,5 @@ for (const [eng, vps] of MATRIX) {
 fs.writeFileSync(`${OUT}issues.json`, JSON.stringify(issues, null, 1));
 const by = issues.reduce((m, i) => ((m[i.sev] = (m[i.sev] || 0) + 1), m), {});
 console.log(`GA 요청 차단 ${Object.values(gaBlocked).reduce((a, n) => a + n, 0)}건`, JSON.stringify(gaBlocked));
+console.log(`페이지가 스스로 보낸 숲나들e 요청(차단) ${ftBlocked.length}건`, ftBlocked.length ? JSON.stringify([...new Set(ftBlocked)].slice(0, 5)) : '');
 console.log(`\n완료 ${Math.round((Date.now() - t0) / 1000)}s`, JSON.stringify(by));

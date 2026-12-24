@@ -15,7 +15,7 @@ export const range = (xs, fmt, unit = '') => {
   const lo = Math.min(...xs), hi = Math.max(...xs);
   return lo === hi ? `${fmt(lo)}${unit}` : `${fmt(lo)}~${fmt(hi)}${unit}`;
 };
-const kstDate = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
+export const kstDate = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? a : b; };
 
 /** 휴양림 하나의 사실 요약. 숫자와 이름은 모두 f.goods 에서 센다. */
