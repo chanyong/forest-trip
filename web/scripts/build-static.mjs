@@ -368,7 +368,8 @@ for (const c of changes) {
   recentByForest.get(c.forest).push({ ...c, g: x.g, iso: isoOf(c.date) });
 }
 
-// 시설 안내 구역(이슈 #22)은 상위 30곳에만 붙인다(src/lib/top-forests.json). 표본 검수 통과 전 전체 공개 금지.
+// 시설 안내 구역(이슈 #22: AI 로 쓴 고유 문단·이용 팁)은 상위 30곳에만 붙인다(src/lib/top-forests.json). 표본 검수 통과 전 전체 공개 금지.
+// 계산값 표인 '객실 구성·요금표'(forest-rooms.mjs)는 대표 결정(12-24, 이슈 #51)으로 휴양림 페이지 전부에 낸다. 조건: 구역 안에 출처·수집일·결제 금액 안내·수량 단서.
 const TOP = new Set(JSON.parse(fs.readFileSync(path.join(WEB, 'src/lib/top-forests.json'), 'utf8')).forests.map((x) => x.id));
 const urls = [];
 for (const f of pageForests) {
