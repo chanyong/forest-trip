@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addDaysISO, fmtDate, holidayName, isoOf, isRestDay, kindName, RECENT_HOURS, SORTS, type Filters, type Forest, type ForestResult, type Fresh, type Status } from '../lib/data';
+import { addDaysISO, fmtDate, hasRoomCond, holidayName, isBigRoom, isoOf, isRestDay, kindName, RECENT_HOURS, SORTS, type Filters, type Forest, type ForestResult, type Fresh, type Status } from '../lib/data';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 import { Price } from './Price';
@@ -46,6 +46,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
   const start = isoOf(status.start);
   const rows = showEmpty ? results : results.filter((r) => r.total > 0);
   const hasDist = rows.some((r) => r.dist != null);
+  const byRoom = hasRoomCond(filters); // 요금이 평균이 아니라 조건에 맞는 객실 기준
   const emptyCount = results.length - results.filter((r) => r.total > 0).length;
 
   const sortBtn = (k: Filters['sort'], label: string) => (
@@ -116,7 +117,8 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                   <div className="fsub">{r.goods.length}개 객실</div>
                 </td>
                 <td className="c-price" data-label="요금">
-                  {r.prices.length ? <Price prices={r.prices} /> : <span className="fsub">요금 정보 없음</span>}
+                  {r.prices.length ? <Price prices={r.prices} /> : <span className="fsub">{byRoom && !r.total ? '맞는 빈 객실 없음' : '요금 정보 없음'}</span>}
+                  {byRoom && r.prices.length > 0 && <div className="fsub price-note">조건에 맞는 객실</div>}
                 </td>
                 <td className="c-rate"><RateBars rate={r.rate} /></td>
                 <td style={{ width: '46%' }}>
@@ -127,6 +129,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                         <div className="grow" key={g.goods.id}>
                           <div className="gn">
                             <b>{g.goods.name}</b> {g.goods.cls}
+                            {isBigRoom(g.goods, filters) && <span className="badge big-room" title="정원이 요청 인원의 2배 이상인 객실">큰 객실</span>}
                             <div className="fsub">{g.goods.cap ? `${g.goods.cap}인` : ''}{g.goods.area ? ` · ${g.goods.area}` : ''}</div>
                           </div>
                           <DateChips idx={g.hits} start={start} max={14} isNew={(i) => newAt(g.goods.id, i)} />
