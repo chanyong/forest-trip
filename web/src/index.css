@@ -592,3 +592,32 @@ main.wrap { padding-top: 20px; }
 .big-room { font-weight: 600; color: var(--wait); }
 .gprice .big-room::before { content: '·'; margin: 0 2px; }
 .badge.big-room { background: var(--wait-soft); margin-left: 4px; }
+
+/* 첫 화면: 누를 수 있는 요약 칸, 빠른 조건 칩, 통계 링크, 마지막 갱신 (이슈 #68) */
+.stat-go { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; font: inherit; border-color: var(--brand-2); }
+.stat-go:hover { background: var(--brand-soft); }
+.stat-go > span { display: block; max-width: 100%; }
+.stat .n.go { color: var(--brand); font-weight: 600; font-size: 12px; }
+.stat-go .k { white-space: normal; }
+.basis-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; margin: 4px 0 10px; }
+.basis { font-size: 14px; color: var(--ink-2); margin: 0; }
+.basis b { color: var(--ink); }
+.morelinks { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; font-size: 13px; color: var(--ink-2); }
+.morelinks a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 600; }
+.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 4px; }
+.quick p { margin: 0; font-size: 14px; font-weight: 600; }
+.quick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (pointer: coarse) { .morelinks a { min-height: 44px; } }
+@media (max-width: 640px) {
+  .morelinks a { min-height: 44px; }
+  .morelinks .resv-m { display: inline-flex; }
+  .quick p { font-size: 13px; }
+  .quick-chips .chip { min-height: 44px; height: 44px; padding: 0 11px; }
+  /* 수집 시각 알약이 잘리지 않게 */
+  .top .wrap { gap: 6px; }
+  .top .spacer { margin: 0 -3px; }
+  .stamp { padding: 4px 8px; }
+  .faq-link { padding: 0 8px; }
+  .top .icon-btn { flex-shrink: 0; }
+}
+@media (max-width: 340px) { .stamp:not(.stale) > [aria-hidden] { display: none; } }
