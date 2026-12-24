@@ -282,8 +282,8 @@ test('GA 를 쓰는 모든 페이지가 track.js 를 GA 설정 뒤에 불러오�
     const host = s.search(/location\.hostname\s*===\s*'supgaja\.com'/);
     assert.ok(host >= 0 && host < ga, `${f}: GA 설정이 supgaja.com 호스트 조건 안에`);
   }
-  assert.match(read('src/components/ForestDrawer.tsx'), /href=\{RESERVE_URL\}[^>]*data-ga-item=\{f\.name\}/);
-  assert.match(read('scripts/build-static.mjs'), /foresttrip\.go\.kr\/rep[^>]*data-ga-item="\$\{esc\(f\.name\)\}"/);
+  assert.match(read('src/components/ForestDrawer.tsx'), /href=\{reserveHref\}[^>]*data-ga-item=\{f\.name\}/);
+  assert.match(read('scripts/build-static.mjs'), /href="\$\{esc\(reserveUrl\(f\.url\)\)\}"[^>]*data-ga-item="\$\{esc\(f\.name\)\}"/);
   // Value: protects=앱 바닥글의 숲나들e 링크 두 곳이 affiliate_click(item=site)로 잡힘; fails_when=App.tsx 링크에서 data-ga-item="site" 가 빠짐;
   //   why_new=기존 행은 서랍·정적 페이지만 봄; seam=none; no_claim=렌더된 DOM(소스 문자열로 대신)
   const appSite = read('src/App.tsx').match(/href="https:\/\/www\.foresttrip\.go\.kr"[^>]*data-ga-item="site"/g) || [];

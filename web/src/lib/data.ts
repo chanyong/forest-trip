@@ -349,12 +349,7 @@ export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-export const statusLabel = (c: string) =>
-  c === 'A' ? '예약가능' : c >= '1' && c <= '9' ? `대기${c}` : c === 'F' ? '완료' : c === 'C' ? '휴무' : c === 'R' ? '공사·점검' : c === 'P' ? '추첨·우선예약' : '-';
-export const statusShort = (c: string) =>
-  c === 'A' ? '예' : c >= '1' && c <= '9' ? `대${c}` : c === 'F' ? '완' : c === 'C' ? '휴' : c === 'R' ? '공' : c === 'P' ? '추' : '';
-
-export const RESERVE_URL = 'https://www.foresttrip.go.kr/rep/or/sssn/monthRsrvtStatus.do?hmpgId=FRIP&menuId=001004';
+export { statusLabel, statusShort } from './cell.mjs';
 export const kindName = (k: string) => (k === '01' ? '숙소' : '야영장');
 
 export const cellClass = (c: string) =>

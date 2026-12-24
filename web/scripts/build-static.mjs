@@ -23,6 +23,7 @@ import { splitForests } from '../src/lib/forest-pages.mjs';
 import { buildCuration } from './curation.mjs';
 import { buildReservationGuide } from './reservation.mjs';
 import { trimPast } from '../src/lib/past.mjs';
+import { reserveUrl } from '../src/lib/reserve.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(WEB, 'dist');
@@ -375,7 +376,7 @@ ${stampLine}
 <div class="actions">
   <a class="btn primary" href="/?forest=${encodeURIComponent(f.id)}">객실별 날짜 자세히 보기</a>
   <button type="button" class="btn alert" data-alert="${alertAttr({ label: `${f.name} 빈자리`, filters: [{ key: 'forestId', op: 'eq', value: f.id }] })}">🔔 빈자리 알림 받기</button>
-  <a class="btn" href="https://www.foresttrip.go.kr/rep/or/sssn/monthRsrvtStatus.do?hmpgId=FRIP&amp;menuId=001004" target="_blank" rel="noopener" data-ga-item="${esc(f.name)}">숲나들e에서 예약 ↗</a>
+  <a class="btn" href="${esc(reserveUrl(f.url))}" target="_blank" rel="noopener" data-ga-item="${esc(f.name)}">숲나들e에서 예약 ↗</a>
   ${f.url ? `<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">휴양림 홈페이지 ↗</a>` : ''}
 </div>
 ${trendSection(HISTORY, f.id, kinds, kindName)}
