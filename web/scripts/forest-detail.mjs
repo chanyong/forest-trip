@@ -7,7 +7,8 @@ const KIND_NAME = { '01': '숙소', '02': '야영장' };
 const UNIT = { '01': '실', '02': '곳' };
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const won = (n) => (n >= 10000 ? `${(n / 10000).toFixed(1).replace(/\.0$/, '')}만원` : `${n.toLocaleString()}원`);
+// 만 원 단위는 천 원으로 떨어질 때만 쓴다(16,500원을 1.6만원으로 줄이면 값이 달라진다)
+export const won = (n) => (n >= 10000 && n % 1000 === 0 ? `${n / 10000}만원` : `${n.toLocaleString('en-US')}원`);
 export const areaNum = (a) => { const m = /([\d.]+)\s*㎡/.exec(a || ''); return m ? Number(m[1]) : null; };
 export const range = (xs, fmt, unit = '') => {
   if (!xs.length) return null;

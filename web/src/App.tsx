@@ -12,6 +12,8 @@ import { TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
 import { loadNewer } from './lib/live.mjs';
+import { changesFilters, quickChips, statsLinks, weekendRange } from './lib/quick.mjs';
+import statsPages from './lib/stats-pages.json';
 import { trimPast } from './lib/past.mjs';
 import { searchStep, trackAlertClick, trackSearch } from './lib/track.mjs';
 
@@ -29,6 +31,7 @@ const takeStatusReq = (): Promise<Response> => {
 
 // 네트워크가 멈춰도 로딩 화면에 갇히지 않도록 일정 시간이 지나면 실패로 처리한다
 const LOAD_TIMEOUT_MS = 30000;
+const STATS_LINKS = statsLinks(statsPages);
 const withTimeout = <T,>(p: Promise<T>) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('응답 시간 초과')), LOAD_TIMEOUT_MS))]);
 
@@ -50,6 +53,18 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'calendar', label: '달력' },
   { id: 'grid', label: '월간 그리드' },
 ];
+
+// 조건을 바꾼 뒤 결과 수 문구와 첫 줄이 보이게 옮긴다. 빠른 칩부터 보여 주고(이어서 고를 수 있게),
+// 그래도 결과 수 문구가 화면 위쪽 절반에 안 들어오면 탭 줄부터 보여 준다
+function showResults(quick: HTMLElement | null, tabs: HTMLElement | null, count: HTMLElement | null) {
+  if (!quick || !tabs) return;
+  const sticky = document.querySelector<HTMLElement>('.filters');
+  const covered = sticky && getComputedStyle(sticky).position === 'sticky' ? sticky.offsetHeight : 0; // PC 는 필터 막대가 위에 붙는다
+  const line = count?.offsetHeight ? count : tabs; // PC 는 결과 수가 탭 줄 안에 있다
+  const fromQuick = line.getBoundingClientRect().bottom - quick.getBoundingClientRect().top;
+  const top = fromQuick <= innerHeight / 2 ? quick.getBoundingClientRect().top : tabs.getBoundingClientRect().top - covered;
+  scrollTo({ top: scrollY + top - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
 
 export default function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -127,7 +142,8 @@ export default function App() {
     const onPop = () => {
       const id = new URLSearchParams(location.search).get('forest');
       setForestId(id);
-      if (!id) { pushed.current = false; requestAnimationFrame(() => opener.current?.focus?.()); }
+      // 연 곳으로 초점을 한 번만 돌려준다(다음 뒤로 가기는 조건 복귀라 화면을 옮기지 않는다)
+      if (!id) { pushed.current = false; const el = opener.current; opener.current = null; requestAnimationFrame(() => el?.focus?.()); }
     };
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
@@ -206,12 +222,21 @@ export default function App() {
     () => (status && filters && base ? alternatives(status, filters, base, { favs }) : []),
     [status, filters, base, favs],
   );
-  const applyAlt = (patch: Partial<Filters>) => {
-    history.pushState(null, '', location.href); // 지금 주소를 남기고, 바뀐 조건은 새 항목에 덮어쓴다
-    set(patch);
+  // 요약 칸·빠른 칩·대안 칩: 뒤로 가기로 되돌릴 수 있게 바꾸고 결과가 시작하는 곳을 보여 준다(이슈 #68)
+  const quickRef = useRef<HTMLDivElement>(null);
+  const countRef = useRef<HTMLParagraphElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [jump, setJump] = useState(0);
+  const applyQuick = (patch: Partial<Filters>) => {
+    if (filters && changesFilters(filters, patch)) {
+      history.pushState(null, '', location.href); // 지금 주소를 남기고, 바뀐 조건은 새 항목에 덮어쓴다
+      set(patch);
+    }
+    setJump((n) => n + 1);
   };
+  useEffect(() => { if (jump) showResults(quickRef.current, tabsRef.current, countRef.current); }, [jump]);
   const altChips = alts.map((a) => (
-    <button key={a.key} className="chip" title={a.hint} onClick={() => applyAlt(a.patch)}>{a.label}</button>
+    <button key={a.key} className="chip" title={a.hint} onClick={() => applyQuick(a.patch)}>{a.label}</button>
   ));
   const fewRows = alts.length > 0 && withHits.length > 0; // 빈 화면은 칩을 안내 상자 안에 둔다
 
@@ -276,13 +301,29 @@ export default function App() {
         )}
         {status && filters && base && (
           <>
-            <Summary status={status} changes={changes} meta={meta} onOpen={openForest} />
+            <Summary status={status} changes={changes} meta={meta} onOpen={openForest}
+              weekend={weekendRange(base.from, base.to, 0)}
+              onWeekend={() => applyQuick({ ...weekendRange(base.from, base.to, 0), weekend: true })} />
+            <div className="basis-row">
             <p className="basis">
-              마지막 갱신 {new Date(status.generatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              <b>마지막 갱신 {new Date(status.generatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b>
               {' · '}출처 숲나들e 월별 예약현황 · 기준 1박 체크인 날짜, 하루 여러 번 갱신
+            </p>
+            <div className="morelinks">
               {/* 좁은 화면은 머리글에 자리가 없어 여기 둔다 */}
               <a className="resv-m" href="/reservation/">예약 달력 →</a>
-            </p>
+              {STATS_LINKS.length > 0 && <span className="hide-sm">지금 예약률이 높은 곳이 궁금하면:</span>}
+              {STATS_LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+            </div>
+            </div>
+            <div className="quick" ref={quickRef}>
+              <p>전국 자연휴양림의 빈 객실을 날짜·지역·인원으로 찾습니다</p>
+              <div className="quick-chips" role="group" aria-label="빠른 조건">
+                {quickChips(filters, base).map((c) => (
+                  <button key={c.key} type="button" className="chip" aria-pressed={c.pressed} onClick={() => applyQuick(c.patch)}>{c.label}</button>
+                ))}
+              </div>
+            </div>
             <FilterBar
               favCount={favs.size}
               filters={filters}
@@ -292,7 +333,7 @@ export default function App() {
               locate={locate}
               hasOrigin={!!origin}
             />
-            <div className="tabs" role="tablist" aria-label="보기 방식" onKeyDown={onTabKey}>
+            <div className="tabs" ref={tabsRef} role="tablist" aria-label="보기 방식" onKeyDown={onTabKey}>
               {VIEWS.map((v) => (
                 <button key={v.id} role="tab" id={`tab-${v.id}`} className={`v-${v.id}`} aria-selected={filters.view === v.id} aria-controls="view-panel"
                   tabIndex={filters.view === v.id ? 0 : -1} onClick={() => set({ view: v.id })}>
@@ -302,11 +343,11 @@ export default function App() {
                   {v.label}
                 </button>
               ))}
-              <span className="count">
+              <span className="count" aria-live="polite" aria-atomic="true">
                 조건에 맞는 휴양림 <b>{withHits.length}</b>곳 · 객실·날짜 <b>{withHits.reduce((n, r) => n + r.total, 0).toLocaleString()}</b>건
               </span>
             </div>
-            <p className="mobile-count" aria-live="polite">
+            <p className="mobile-count" ref={countRef} aria-live="polite" aria-atomic="true">
               조건에 맞는 휴양림 <b>{withHits.length}</b>곳 · 객실·날짜 <b>{withHits.reduce((n, r) => n + r.total, 0).toLocaleString()}</b>건
             </p>
             <div className="alert-bar">

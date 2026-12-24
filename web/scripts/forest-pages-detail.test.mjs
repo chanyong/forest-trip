@@ -11,6 +11,7 @@ import { rank } from '../src/lib/rank.mjs';
 import { trimPast } from '../src/lib/past.mjs';
 import { buildWeekly } from '../../collector/weekly.mjs';
 import { capacityPrices, roomsSection, rulesSection } from './forest-rooms.mjs';
+import { won } from './forest-detail.mjs';
 import { buildForestRank } from './forest-rank.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,6 +28,15 @@ const direct = (goods) => BUCKETS.flatMap(([label, lo, hi]) => {
   const gs = goods.filter((g) => (g.cap || 0) >= lo && (g.cap || 0) <= hi);
   if (!gs.length) return [];
   return [{ label, n: gs.length, prices: [0, 1, 2, 3].map((i) => { const xs = gs.map((g) => g.pr?.[i]).filter((p) => p > 0); return xs.length ? [Math.min(...xs), Math.max(...xs)] : null; }) }];
+});
+
+test('요금 글: 천 원 단위로 떨어지지 않으면 원 단위로 적는다(16,500원을 1.6만원으로 줄이지 않는다)', () => {
+  assert.equal(won(16500), '16,500원');
+  assert.equal(won(75000), '7.5만원');
+  assert.equal(won(134000), '13.4만원');
+  assert.equal(won(40000), '4만원');
+  assert.equal(won(105500), '105,500원');
+  assert.equal(won(9000), '9,000원');
 });
 
 test('요금표 묶기: 요금 없는 객실·0원·정원 0', () => {
