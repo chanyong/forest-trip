@@ -9,6 +9,7 @@
 //   dist/hub/<허브>/index.html     수도권·가족(4~6인) 숙소 비교·야영장 유형별 허브(이슈 #36)
 //   dist/weekly/[<YYYY-Www>/]index.html  주간 리포트(data/weekly 스냅샷, 통계 페이지 설정이 켜져 있을 때, 이슈 #63)
 //   dist/rank/[<주제>/[<지역>/]]index.html  상시 순위(최신 수집값, 같은 설정, 이슈 #64)
+//   dist/stats/index.html          휴양림 전체 비교표(통계 페이지 설정이 켜져 있을 때, 이슈 #65)
 //   dist/sitemap.xml               위 페이지 포함
 //   dist/llms.txt                  AI 검색용 요약(무엇을·어디서·얼마나 자주, 주요 페이지, 지역별 빈자리 수)
 import fs from 'node:fs';
@@ -27,6 +28,7 @@ import { buildReservationGuide } from './reservation.mjs';
 import { statsEnabled, ratingEnabled, readWeekly } from './stats-pages.mjs';
 import { buildWeeklyPages } from './weekly-report.mjs';
 import { buildRankPages, latestNaverAt } from './rank-pages.mjs';
+import { buildStatsPage } from './stats-table.mjs';
 import { buildWeekly } from '../../collector/weekly.mjs';
 import { trimPast } from '../src/lib/past.mjs';
 import { reserveUrl } from '../src/lib/reserve.mjs';
@@ -333,13 +335,20 @@ const weekly = buildWeeklyPages({
   ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr, rating: ratingEnabled(STATS_FILE) },
 });
 
-// ---- 2-5. 상시 순위 (이슈 #64): 주간 스냅샷 파일이 아니라 지금 읽은 수집값으로 만든다 ----
+// ---- 2-5. 상시 순위(이슈 #64)·통계 조회 화면(이슈 #65): 주간 스냅샷 파일이 아니라 지금 읽은 수집값으로 만든다. 설정이 꺼지면 페이지·링크가 모두 빈다 ----
+const liveSnapshot = buildWeekly(status, changes, { naverAt: latestNaverAt(path.join(WEB, '../data/naver.json')) });
 const ranks = buildRankPages({
   enabled: statsEnabled(STATS_FILE),
   rating: ratingEnabled(STATS_FILE),
-  snapshot: buildWeekly(status, changes, { naverAt: latestNaverAt(path.join(WEB, '../data/naver.json')) }),
+  snapshot: liveSnapshot,
   ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr },
   weeklyHtml: weekly.linkHtml,
+});
+const statsTable = buildStatsPage({
+  enabled: statsEnabled(STATS_FILE),
+  snapshot: liveSnapshot,
+  weekly: readWeekly(process.env.SUPGAJA_WEEKLY_DIR || path.join(WEB, '../data/weekly')),
+  ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr, rating: ratingEnabled(STATS_FILE) },
 });
 
 // ---- 3. 휴양림별 페이지 ----
@@ -439,6 +448,7 @@ ${cur.relatedHtml(f)}
 <h1>전국 자연휴양림 ${status.forests.length}곳 빈자리 현황</h1>
 <p class="lead">숲나들e에서 예약을 받는 국립·공립·사립 자연휴양림을 지역별로 모았습니다. 휴양림을 누르면 날짜별 빈자리와 예약 오픈 일정을 볼 수 있습니다.</p>
 ${stampLine}
+${statsTable.linkHtml}
 ${cur.chipNav('')}
 ${REGIONS.map((r) => {
     const fs_ = status.forests.filter((f) => f.sido === r.code).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -554,7 +564,7 @@ ${regionLists}
   const body = insightsBody({
     esc, DOW, forestUrl, kstTime, stats, series: historySeries(HISTORY), forestCount: status.forests.length,
     rangeText: stats.firstISO ? `${md(stats.firstISO)} ~ ${md(stats.lastISO)}` : '',
-  }).replace('<h2>수집 이력</h2>', (h) => `${ranks.insightsHtml}\n${h}`) + weekly.linkHtml; // 순위 링크는 '휴양림 10곳' 목록 바로 아래
+  }).replace('<h2>수집 이력</h2>', (h) => `${ranks.insightsHtml}\n${h}`) + weekly.linkHtml + statsTable.linkHtml; // 순위 링크는 '휴양림 10곳' 목록 바로 아래
   write('insights', page({
     urlPath: '/insights/',
     title: '자연휴양림 빈자리 데이터 인사이트 · 숲가자',
@@ -583,10 +593,14 @@ write('reservation', page({ urlPath: resv.urlPath, title: resv.title, descriptio
 for (const p of weekly.pages) write(p.urlPath.slice(1, -1), page(p));
 for (const p of ranks.pages) write(p.urlPath.slice(1, -1), page(p)); // 상시 순위(이슈 #64)
 
+// ---- 6-6. 통계 조회 화면 쓰기 (이슈 #65) ----
+for (const p of statsTable.pages) write(p.urlPath.slice(1, -1), page(p));
+
 // ---- 7. sitemap ----
 const today = generatedKST.slice(0, 10);
 const statsUrls = weekly.pages.map((p) => ({ loc: p.urlPath, freq: p.freq, pri: p.pri })); // 통계 페이지(꺼져 있으면 빈 배열)
 statsUrls.push(...ranks.pages.map((p) => ({ loc: p.urlPath, freq: p.freq, pri: p.pri })));
+statsUrls.push(...statsTable.pages.map((p) => ({ loc: p.urlPath, freq: p.freq, pri: p.pri })));
 const fixed = [
   { loc: '/', freq: 'hourly', pri: '1.0' },
   { loc: '/about', freq: 'monthly', pri: '0.6' },
@@ -634,7 +648,7 @@ fs.writeFileSync(path.join(DIST, 'sitemap.xml'), sm);
       return { name: r.name, code: r.code, slug: r.slug, forests: fs_.length, open: fs_.filter((f) => openDays(f) > 0).length,
         thisWeekend: landingCount.get(`${r.slug}:this-weekend`) ?? 0, nextWeekend: landingCount.get(`${r.slug}:next-weekend`) ?? 0 };
     }),
-    guides: cur.pages.map((p) => ({ name: p.name, path: p.urlPath, desc: p.description })).concat({ name: resv.name, path: resv.urlPath, desc: resv.description }, weekly.guides, ranks.guides),
+    guides: cur.pages.map((p) => ({ name: p.name, path: p.urlPath, desc: p.description })).concat({ name: resv.name, path: resv.urlPath, desc: resv.description }, weekly.guides, ranks.guides, statsTable.guides),
     nation: { thisWeekend: landingCount.get('all:this-weekend') ?? 0, nextWeekend: landingCount.get('all:next-weekend') ?? 0 },
   });
   fs.writeFileSync(path.join(DIST, 'llms.txt'), llms);
