@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, freshIndex, isoOf,
+  alternatives, compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, freshIndex, isoOf,
   type Change, type Filters, type Forest, type Meta, type Status, type View,
 } from './lib/data';
 import { alertFromFilters, narrowOptions, openAlerts } from './lib/alerts';
@@ -133,6 +133,14 @@ export default function App() {
     return () => removeEventListener('popstate', onPop);
   }, []);
 
+  // 뒤로·앞으로 가면 주소의 조건을 다시 읽는다(대안 칩은 방문 기록을 하나 남긴다)
+  useEffect(() => {
+    if (!base) return;
+    const onPop = () => setFilters(filtersFromURL(base));
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, [base]);
+
   const { favs, toggle: toggleFav } = useFavs();
   const fresh = useMemo(() => (status ? freshIndex(status, changes) : null), [status, changes]);
   const results = useMemo(
@@ -193,6 +201,19 @@ export default function App() {
   }, []);
   const forest = status && forestId ? status.forests.find((f) => f.id === forestId) : null;
   const withHits = results.filter((r) => r.total > 0);
+  // 결과가 적으면 조건 하나를 바꿨을 때의 휴양림 수를 알려 준다(이슈 #69)
+  const alts = useMemo(
+    () => (status && filters && base ? alternatives(status, filters, base, { favs }) : []),
+    [status, filters, base, favs],
+  );
+  const applyAlt = (patch: Partial<Filters>) => {
+    history.pushState(null, '', location.href); // 지금 주소를 남기고, 바뀐 조건은 새 항목에 덮어쓴다
+    set(patch);
+  };
+  const altChips = alts.map((a) => (
+    <button key={a.key} className="chip" title={a.hint} onClick={() => applyAlt(a.patch)}>{a.label}</button>
+  ));
+  const fewRows = alts.length > 0 && withHits.length > 0; // 빈 화면은 칩을 안내 상자 안에 둔다
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!filters) return;
@@ -290,8 +311,15 @@ export default function App() {
             </p>
             <div className="alert-bar">
               <span>원하는 자리가 없나요? 지금 조건(지역·휴양림·날짜·시설)에 새 빈자리가 생기면 이메일로 알려 드려요. 알림은 빈자리 소식일 뿐 예약을 보장하지 않으며, 추첨·경쟁 예약은 확률입니다.</span>
-              <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>
+              {!fewRows && <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>}
             </div>
+            {fewRows && (
+              <div className="alts" role="group" aria-label="조건을 바꿔 보기">
+                <span className="alts-k">조건을 하나만 바꾸면</span>
+                {altChips}
+                <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 이 조건 알림 받기</button>
+              </div>
+            )}
             {filters.mine && favs.size === 0 && (
               <p className="hint">아직 내 휴양림이 없습니다. 목록이나 상세 화면의 ☆를 눌러 자주 보는 휴양림을 추가하세요(이 브라우저에만 저장).</p>
             )}
@@ -300,6 +328,12 @@ export default function App() {
               <div className="panel empty">
                 <p><b>조건에 맞는 빈자리가 없습니다.</b></p>
                 <p className="fsub">기간을 넓히거나, 지역·상세 조건을 줄이거나, '대기 포함'을 켜 보세요.</p>
+                {alts.length > 0 && (
+                  <div className="alts center" role="group" aria-label="조건을 바꿔 보기">
+                    <span className="alts-k">조건을 하나만 바꾸면</span>
+                    {altChips}
+                  </div>
+                )}
                 <div className="empty-actions">
                   <button className="btn" onClick={() => askAlert('empty')}><span aria-hidden>🔔</span> 빈자리 나면 알림 받기</button>
                   {!filters.wait && <button className="btn" onClick={() => set({ wait: true })}>대기 포함하기</button>}
