@@ -66,6 +66,8 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 - 예약 오픈 안내(`web/src/lib/policy.mjs`, 웹·정적 생성 공용): 숲나들e 예약정책 값(WEEK=매주 rsrvtBgDt 요일(1=일), MON=매월 rsrvtBgDt 일, rsrvtBgnTm 시각, dytmCycleEstbsVal 주)으로 계산한 마지막 날이 숲나들e 가 알려 준 현재 마지막 예약일과 **맞을 때만** 규칙·다음 오픈을 보여 준다(10-29 전수 확인 185곳 중 184곳 일치, 청평(사립)만 불일치 → 마지막 날만 표시).
 - `collector/stats.mjs`는 예약률 계산을 맡는다. 예약된 날은 대기·F, 예약 받는 날은 A+대기+F로 센다. 주말은 체크인 다음 날이 토·일·공휴일인 숙박이고, 표본이 10 미만이면 표시하지 않는다.
 - 주간 스냅샷(`collector/weekly.mjs`, 이슈 #62): 수집이 끝났을 때 이번 주(KST 월요일 시작 ISO 주) 파일 `data/weekly/YYYY-Www.json` 이 없으면 한 번 만들고, 덮거나 지우지 않는다(`LIMIT_FORESTS` 시험 실행은 건너뜀). 꼴은 모듈 주석. 순위 계산은 `web/src/lib/rank.mjs`(순수 함수, 정적 생성·수집기 공용, 예약률 표본 기준 100칸). `changes.json` 이 2,000건에서 잘려 '새로 빈 자리'는 72시간보다 짧을 수 있다(`changes.since`).
+- 통계 페이지(이슈 #61, 빌드 때 정적 생성): 주간 리포트 `/weekly/`(목록)·`/weekly/<YYYY-Www>/`(스냅샷 파일마다, 지난 주도 계속 생성). 본문은 `web/scripts/weekly-report.mjs`(순수 함수), `/rank/`·`/stats/` 와 같이 쓰는 켜기·끄기·스냅샷 읽기·순위 표·안내문은 `web/scripts/stats-pages.mjs`. `data/weekly` 가 비어 있으면 페이지·sitemap·llms 줄·내부 링크(`/insights/`, `/vacancy/all/this-weekend/`)를 만들지 않는다.
+  - 켜기·끄기: `web/src/lib/stats-pages.json`. `enabled: false` 면 통계 페이지 전체(페이지·sitemap·llms.txt·내부 링크)가 빠지고, `naverRating: false` 면 네이버 별점 구역·열만 빠진다(이용 조건 미확인, #61 대표 결정 D-20261224-26). 별점이 없는 옛 스냅샷은 별점 구역이 자동으로 빠진다. 검사 `scripts/weekly-report.test.mjs`(임시 폴더 빌드는 `SUPGAJA_DIST`·`SUPGAJA_WEEKLY_DIR`·`SUPGAJA_STATS_FILE` 환경변수 사용).
 - `collector/backfill-stats.mjs`는 집계 방식이나 요금을 바꿨을 때 기존 status.json을 다시 계산하는 1회용 스크립트다.
 - `web/src/lib/holidays.json`은 공휴일 목록이다. 웹과 수집기가 같이 쓰며 연 1회 갱신한다.
 - 상태 코드(날짜당 1글자): `A` 가능 · `1~9` 대기 · `F` 완료 · `C` 휴무 · `R` 공사 · `P` 추첨/우선예약 · `.` 정보 없음
@@ -75,7 +77,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 파일 | 내용 |
 |---|---|
 | `App.tsx` | 탭(목록/지도/달력/월간 그리드, 방향키 이동), 상세 팝업(history.pushState로 뒤로가기 지원), 빈 결과 화면, 개인정보 안내 하단 문구 |
-| `lib/data.ts` | 필터(URL 쿼리와 동기화), 검색·정렬(date/count/review/popular/price/name/dist), 예약률, 요금(`weekendPriceOf`, `pricesOf`, `byPrice`) |
+| `lib/data.ts` | 필터(URL 쿼리와 동기화), 검색·정렬(date/count/review/popular/price/name/dist), 예약률, 요금(`weekendPriceOf`, `pricesOf`, `byPrice`), 결과가 적을 때의 대안 계산(`alternatives`, `NEIGHBOR_SIDOS`), 객실 조건이 있을 때의 요금(`matchedPrices`). 테스트 `scripts/alternatives.test.mjs` |
 | `components/FilterBar.tsx`, `Dropdown.tsx` | 필터바. 다중 선택 드롭다운과 기본 select 사용. 모바일에서는 '상세 조건'으로 접힌다 |
 | `components/TableView.tsx` | 목록. 열은 휴양림·가장 가까운 날짜·가능 건수·주말 요금·예약률·체크인 날짜. 30곳씩 '더 보기' |
 | `components/MapView.tsx` | MapLibre(OpenFreeMap). 마커, 지도 영역 안 목록(빈자리/리뷰/요금 순 정렬), 팝업 |
@@ -145,13 +147,15 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 12-22 | (이번 PR) | 이슈 #58 ㉠ 수집·새 자료: 첫 연결이 시간 초과·5xx 면 15·60·180초 뒤 다시 시도(최대 4번, `collector/session.mjs`, 403·429·구조 변경은 바로 실패). 앱은 배포 데이터를 먼저 보여 준 뒤 `/live/{meta,status,changes}.json`(vercel.json rewrite → 저장소 main 의 최신 파일)이 더 새 것이면 바꿔 끼운다(`web/src/lib/live.mjs`). 배포 횟수(#46)와 수집 주기는 그대로. 정적 페이지와 알림 피드는 여전히 배포 시각 기준 |
 | 12-22 | (이번 PR) | 이슈 #58 ㉡ 화면: 오늘(KST)보다 앞선 날짜를 앱·정적 생성에서 뺌(`web/src/lib/past.mjs`, 정적 페이지는 `data-d` 줄을 화면에서도 숨김), 목록의 휴양림 이름 → `/forest/<id>`(팝업은 '빠른 보기' 버튼), 사이트맵에서 `?view=` 3개 제외, 머리글(640px 이하는 '마지막 갱신' 아래)·바닥글에 '예약 달력'(/reservation/). qc.mjs 의 팝업 열기 대상을 `.ftable .preview` 로 변경 |
 | 12-24 | (#62) | 주간 스냅샷 `data/weekly` 와 순위 계산 모듈 `rank.mjs`. 화면 변화 없음, 첫 파일은 병합 뒤 첫 수집 때 생긴다 |
+| 12-24 | #63 | 주간 리포트 `/weekly/` 추가(주말·평일 예약률, 지역별, 요금, 새로 빈 자리, 전주 대비, 야영장, 네이버 별점). 통계 페이지 공용 모듈과 켜기·끄기 |
+| 12-24 | #70 | 이슈 #69(컨설팅 4·5·7 일부): 결과가 3곳 미만이면 표 위(빈 화면은 안내 상자 안)에 조건 하나를 바꿨을 때의 휴양림 수 칩(시설·다음 주말·이웃 지역·대기 포함·인원, 늘지 않으면 숨김)과 '이 조건 알림 받기'. 칩은 방문 기록을 남겨 뒤로 가기로 되돌아감. 객실 조건(시설·인원·편의)이 있으면 요금은 조건·날짜에 맞는 객실의 주말 최저가와 정원('45만원부터(10인실)', 정원이 요청의 2배 이상이면 '큰 객실'). 인원 범위(2~3·4~6·7인 이상, 주소 `pmax` 추가, 옛 `people=N` 호환). 알림 조건은 그대로라 범위의 상한은 알림에 반영하지 않는다 |
 | 12-24 | (이번 PR) | 이슈 #67 빠른 보기: 예약 버튼을 휴양림별 숲나들e 주소로(정적 휴양림 페이지도), 객실 날짜 칸 누르기·안내 패널·복사·범례·키보드 조작, 모바일에서 객실 표를 지도보다 위·누르는 영역 40px 이상·버튼 44px. 알림 종류·추적 이벤트·수집은 그대로. 숲나들e 로그인 화면은 확인하지 못해 메뉴 이름·누를 순서는 안내에 쓰지 않음 |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.
 - 숙소가 있는 휴양림을 숙소 요금 순으로 먼저 놓고, 야영장만 있는 곳은 그다음, 요금 정보가 없는 곳은 맨 뒤에 둔다.
 - 시설 필터를 고르면 그 시설 요금만으로 정렬한다.
-- 요금은 비수기 주말 1박 요금의 평균이다.
+- 요금은 비수기 주말 1박 요금이다. 객실 조건(시설·인원·편의)이 없으면 휴양림의 평균, 있으면 조건·날짜에 맞는 객실의 최저가(화면에 보이는 값과 같은 값)로 보여 주고 정렬한다(이슈 #69).
 
 ## 5. 앞으로 할 일
 
@@ -242,7 +246,7 @@ cd qa && npm run qc                                 # 배포 사이트 QC
   - `attrs`: `forest`(이름에서 '자연휴양림' 뺀 것, 예 "유명산"), `forestId`(insttId), `region`(sidoName: 서울/인천/경기, 강원, 충북, 대전/충남, 전북, 전남/광주, 대구/경북, 부산/경남, 제주), `date`(YYYY-MM-DD), `type`(숙소|야영장), `weekday`(일~토), `weekend`(true=체크인 다음 날이 토·일·공휴일), `people`(그날 빈 객실 중 최대 정원), `rooms`(빈 객실 수)
   - `price` 는 넣지 않았다(성수기·주말 구분이 불확실).
 - **버튼**: 목록 위 '🔔 빈자리 알림 받기', 결과 없음 화면, 휴양림 상세, 정적 페이지(휴양림별·랜딩). 누르면 `https://ddalkkakrank.kr/alerts.js` 를 그때 불러와 `SiteAlerts.open({site:"supgaja.com", label, filters})` 를 부른다. 못 불러오면 '곧 제공' 안내(웹은 토스트, 정적 페이지는 alert).
-  - 조건 변환(`web/src/lib/alerts.ts`): 열린 휴양림 → `forestId eq`, 검색어·내 휴양림·운영 구분 → `forestId in`(40곳 이하일 때), 지역 → `region eq/in`, 기간 → `date between`, 주말만 → `weekend eq true`, 시설 1개 → `type eq`, 인원 → `people gte`. 전국 + 2주 넘는 기간은 너무 넓어 막는다. 숙박 일수(2박 이상)·대기·편의시설 조건은 알림에 반영하지 않는다.
+  - 조건 변환(`web/src/lib/alerts.ts`): 열린 휴양림 → `forestId eq`, 검색어·내 휴양림·운영 구분 → `forestId in`(40곳 이하일 때), 지역 → `region eq/in`, 기간 → `date between`, 주말만 → `weekend eq true`, 시설 1개 → `type eq`, 인원 → `people gte`. 전국 + 2주 넘는 기간은 너무 넓어 막는다. 숙박 일수(2박 이상)·대기·편의시설 조건은 알림에 반영하지 않는다. 인원 범위의 상한(`pmax`)은 알림에 없다(하한만 `people gte`).
 - 처리방침 `/privacy` 에 알림 이메일 항목을 적었다(보관: 해지 시 삭제, 확인 안 한 신청은 기한 후 삭제 — 중앙 구현과 다르면 맞춰 고칠 것).
 
 ### 2026-10-30 디자인 점검 반영 (`03dc4e7`)

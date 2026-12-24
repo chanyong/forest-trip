@@ -16,7 +16,15 @@ const TYPES = ['국립', '공립', '사립'].map((t) => ({ value: t, label: t })
 const KINDS: { value: Kind; label: string }[] = [{ value: '01', label: '숙소' }, { value: '02', label: '야영장' }];
 const FLAGS = ['d', 'a', 'e', 'h'].map((k) => ({ value: k, label: FLAG_LABELS[k] }));
 const SIDO_OPTS = SIDOS.map((s) => ({ value: s.code, label: s.name }));
-const PEOPLE = [0, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => ({ value: n, label: n ? `${n}인 이상` : '제한 없음' }));
+// 값은 '하한-상한'(상한 0 = 이상). 범위를 먼저, 그다음 'N인 이상'
+const atLeast = (n: number) => ({ value: `${n}-0`, label: `${n}인 이상` });
+const PEOPLE = [
+  { value: '0-0', label: '제한 없음' },
+  { value: '2-3', label: '2~3인' },
+  { value: '4-6', label: '4~6인' },
+  atLeast(7),
+  ...[2, 3, 4, 5, 6, 8, 10, 12].map(atLeast),
+];
 const NIGHTS = [1, 2, 3].map((n) => ({ value: n, label: `${n}박` }));
 
 export function FilterBar({ filters: f, base, set, reset, locate, hasOrigin, favCount }: Props) {
@@ -37,8 +45,14 @@ export function FilterBar({ filters: f, base, set, reset, locate, hasOrigin, fav
   const period = quick.find((q) => q.from === f.from && q.to === f.to)?.value ?? 'custom';
   const periodOpts = [...quick, ...(period === 'custom' ? [{ value: 'custom', label: '직접 선택' }] : [])];
 
+  // 주소로 들어온 목록 밖의 값도 그대로 보여 준다
+  const people = `${f.people}-${f.pmax}`;
+  const peopleOpts = PEOPLE.some((o) => o.value === people)
+    ? PEOPLE
+    : [...PEOPLE, { value: people, label: f.pmax ? `${f.people || 1}~${f.pmax}인` : `${f.people}인 이상` }];
+
   // 모바일에서 접혀 있는 보조 필터 중 켜진 개수
-  const extra = [f.types.length, f.kinds.length, f.flags.length, f.people, f.weRate, f.wdRate].filter(Boolean).length;
+  const extra = [f.types.length, f.kinds.length, f.flags.length, f.people || f.pmax, f.weRate, f.wdRate].filter(Boolean).length;
 
   return (
     <section className={`filters${more ? ' more' : ''}`} aria-label="검색 조건">
@@ -81,7 +95,8 @@ export function FilterBar({ filters: f, base, set, reset, locate, hasOrigin, fav
           <MultiSelect label="운영" options={TYPES} value={f.types} onChange={(v) => set({ types: v })} />
           <MultiSelect label="시설" options={KINDS} value={f.kinds} onChange={(v) => set({ kinds: v })} />
           <MultiSelect label="편의" options={FLAGS} value={f.flags} onChange={(v) => set({ flags: v })} allLabel="상관없음" />
-          <Select id="f-people" label="인원" value={f.people} options={PEOPLE} onChange={(n) => set({ people: n })} />
+          <Select id="f-people" label="인원" value={people} options={peopleOpts}
+            onChange={(v) => { const [n, max] = v.split('-').map(Number); set({ people: n, pmax: max }); }} />
           <Select id="f-we" label="주말예약률" value={f.weRate} options={RATE_CONDS} onChange={(v) => set({ weRate: v })} />
           <Select id="f-wd" label="평일예약률" value={f.wdRate} options={RATE_CONDS} onChange={(v) => set({ wdRate: v })} />
         </div>
