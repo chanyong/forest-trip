@@ -7,7 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { rank } from '../src/lib/rank.mjs';
-import { buildStatsTable, buildStatsPage, latestNaverAt } from './stats-table.mjs';
+import { buildStatsTable, buildStatsPage } from './stats-table.mjs';
 import { parseQuery, toQuery, sortRows, matches, nextSort, DEFAULT_STATE } from '../public/stats.js';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -208,16 +208,12 @@ test('금지 낱말이 없다', () => {
   assert.doesNotMatch(all, /인기|최고|공식|광고|제휴/);
 });
 
-test('끄면 페이지·링크·llms 줄이 모두 비고, naverAt 은 가장 늦은 날짜', (t) => {
+test('끄면 페이지·링크·llms 줄이 모두 빈다', () => {
   assert.deepEqual(buildStatsPage({ enabled: false, snapshot: snapshot(), weekly: [], ctx: CTX }), { pages: [], linkHtml: '', guides: [] });
   const on = buildStatsPage({ enabled: true, snapshot: snapshot(), weekly: [], ctx: CTX });
   assert.deepEqual(on.pages.map((p) => p.urlPath), ['/stats/']);
   assert.match(on.linkHtml, /href="\/stats\/"/);
   assert.equal(on.guides[0].path, '/stats/');
-  const f = path.join(tmp(t), 'naver.json');
-  fs.writeFileSync(f, JSON.stringify({ a: { at: '2026-09-01' }, b: { at: '2026-10-26' }, c: {} }));
-  assert.equal(latestNaverAt(f), '2026-10-26');
-  assert.equal(latestNaverAt(f + '.none'), undefined);
 });
 
 // 실제 build-static.mjs 를 임시 폴더로 돌린다

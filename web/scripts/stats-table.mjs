@@ -1,7 +1,6 @@
 // 통계 조회 화면(/stats/) 본문 (이슈 #65). 빌드 때의 최신 수집값을 주간 스냅샷 꼴(collector/weekly.mjs 의 buildWeekly)로 받아
 // 휴양림 전체를 한 표로 그린다. 정렬·거르기는 public/stats.js 가 tr 의 data-* 로 한다.
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o), rating(별점·리뷰 수 열 켜짐) }
-import fs from 'node:fs';
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
 import { esc, num, kst, forestCell, statsNotice, hasRating } from './stats-pages.mjs';
 import { TYPES, DEFAULT_STATE, sortRows } from '../public/stats.js';
@@ -12,13 +11,6 @@ const won = (n) => `${num(n)}원`;
 const sub = (s) => `<span class="fsub">${s}</span>`;
 const NO_INFO = '정보 없음';
 const TYPE_SLUG = Object.fromEntries(Object.entries(TYPES).map(([slug, name]) => [name, slug]));
-
-/** data/naver.json 의 at 가운데 가장 늦은 날짜. 파일이 없으면 undefined(별점 열이 빠진다) */
-export function latestNaverAt(file) {
-  let data;
-  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return undefined; throw e; }
-  return Object.values(data).reduce((m, n) => (n?.at > m ? n.at : m), '') || undefined;
-}
 
 // 주말 예약률의 지난주 대비. 최신 주간 스냅샷과 바로 전주가 있을 때만(rank() 의 up/down). 없으면 null
 function weeklyChange(weekly) {
