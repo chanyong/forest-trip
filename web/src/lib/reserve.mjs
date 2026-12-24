@@ -5,6 +5,18 @@ export const RESERVE_URL = 'https://www.foresttrip.go.kr/rep/or/sssn/monthRsrvtS
 
 const HOST = 'foresttrip.go.kr';
 
+/** 빠른 보기의 '휴양림 홈페이지' 버튼 주소(이슈 #75). 예약 버튼이 같은 곳(http→https·끝 빗금 차이는 같은 곳)을 열면 null */
+export function homepageUrl(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    u.protocol = 'https:';
+    return u.href === reserveUrl(url) ? null : url;
+  } catch {
+    return null;
+  }
+}
+
 /** 휴양림 주소가 숲나들e(foresttrip.go.kr 과 하위 도메인)일 때만 https 로 쓰고, 아니면 공통 주소 */
 export function reserveUrl(url) {
   try {
