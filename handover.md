@@ -86,7 +86,8 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | `components/CalendarView.tsx`, `GridView.tsx` | 달력 히트맵과 날짜별 카드. 월간 그리드(가상 스크롤, CSV 내보내기) |
 | `components/ForestDrawer.tsx` | 휴양림 상세 팝업. 리뷰, 시설별 예약률·요금, 객실별 날짜 그리드, 숲나들e 예약 링크. 예약 버튼 주소는 `lib/reserve.mjs`(휴양림 `url` 이 foresttrip.go.kr 일 때만 https 로, 아니면 공통 주소, 정적 휴양림 페이지와 공용) |
 | `components/RoomGrid.tsx`, `lib/cell.mjs`, `lib/feedback.ts` | 객실 × 날짜 표(칸은 버튼, 표마다 Tab 정지점 1개, 방향키 이동, Enter/Space 열기, Esc 닫기)와 칸 안내 패널(예: 요금·복사·예약 / 완·대: 빈자리 알림 / 그 밖: 설명), 범례, '이 정보가 실제와 다른가요?'(팝업을 닫고 공통 의견 블록을 엶) |
-| `components/Summary.tsx` | 상단 요약 카드와 '최근 새로 열린 자리' 카드 |
+| `components/Summary.tsx` | 상단 요약 카드('이번 주말' 칸은 버튼: 누르면 이번 주말 조건 적용, 이슈 #68)와 '최근 새로 열린 자리' 카드 |
+| `lib/quick.mjs` | 첫 화면 빠른 조건 칩(이번 주말·다음 주말·수도권·4인 이상)과 '이번 주말' 날짜 범위(필터 '기간'과 같은 함수), 통계 페이지 링크(`stats-pages.json` 이 꺼지면 빈 목록). 칩은 필터 값을 그대로 읽고 쓴다. 요약 칸·칩·대안 칩은 방문 기록을 남기고 결과 위치로 스크롤(`App.tsx` `applyQuick`·`showResults`), 필터 막대 조작 중에는 움직이지 않는다 |
 | `components/Price.tsx`, `Rate.tsx`, `Reviews.tsx` | 요금 표시(숙소 6.9만 · 야영 3만), 예약률 막대, 네이버 리뷰 배지 |
 | `index.html` | 메타·OG·JSON-LD, status.json 조기 요청(`window.__statusReq`), 글꼴 비동기 로드, GA4(supgaja.com 호스트에서만 동작) |
 | `public/track.js`, `lib/track.mjs` | GA4 전환 이벤트(이슈 #11). track.js는 GA를 쓰는 모든 페이지(index·faq·privacy·terms·정적 생성 페이지)에서 불러와 `affiliate_click`(`data-ga-item`을 단 숲나들e 링크만. partner=foresttrip, item=`data-ga-item` 값: 상세 팝업·정적 휴양림 페이지의 예약 버튼은 휴양림 이름, 앱 안내문·바닥글의 숲나들e 링크는 `site`, 빈 값도 `site`), `outbound_click`(그 밖 외부 링크. 휴양림 홈페이지도 여기. link_url은 쿼리 없이), `feedback_open`(공통 의견 버튼), `alert_signup`(alerts.js가 보내는 `alert_subscribe`를 받아 method=email·site와 함께 보냄)을 보낸다. 링크 이벤트는 가운데 버튼으로 새 탭에 연 경우(`auxclick`)도 센다. 검색 `search`(search_term은 이메일·전화번호를 지우고 40자까지, results)는 앱이 입력이 1.5초 멈춘 뒤 보낸다. 주소(`?q=`)로 들어온 처음 검색어는 사용자가 바꾸기 전까지 보내지 않고(`searchStep`), 같은 검색어를 연달아 보내지 않는다(`trackSearch`). 주소의 검색어 `q`는 GA로 보내지 않는다: `index.html`이 GA config 앞에서 q 뺀 page_location을 `gtag('set')`하고(config 매개변수로 넣으면 이후 hit에 첫 주소가 고정되므로 쓰지 않음), referrer meta(`strict-origin`)로 사이트 안 이동 때 다음 페이지 page_referrer에 q가 넘어가지 않게 하고, track.js가 불러올 때와 `pushState`·`replaceState`·`popstate` 때마다 q 뺀 주소로 `gtag('set', {page_location})`, 래퍼가 event에 page_location이 없고 주소에 q가 있으면 q 뺀 주소를 넣는다(다른 매개변수·해시는 글자 그대로). 검사 `scripts/track.test.mjs` |
@@ -154,6 +155,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 12-24 | #64 | 상시 순위 `/rank/` 추가(전국·지역별 주말·평일 예약률과 주말 요금, 네이버 별점). `/vacancy/<지역>/`·`/insights/` 에 순위 링크 |
 | 12-24 | #72 | 이슈 #67 빠른 보기: 예약 버튼을 휴양림별 숲나들e 주소로(정적 휴양림 페이지도), 객실 날짜 칸 누르기·안내 패널·복사·범례·키보드 조작, 모바일에서 객실 표를 지도보다 위·누르는 영역 40px 이상·버튼 44px. 알림 종류·추적 이벤트·수집은 그대로. 숲나들e 로그인 화면은 확인하지 못해 메뉴 이름·누를 순서는 안내에 쓰지 않음 |
 | 12-24 | #65 | 통계 조회 화면 `/stats/`(휴양림 전체 비교표: 정렬·지역/운영/이름 거르기·숙소/야영장, 주소에 상태 저장) |
+| 12-24 | #76 | 이슈 #68 첫 화면: '이번 주말' 칸 누르기, 빠른 조건 칩, 조건 변경 뒤 결과로 이동(뒤로 가기로 복귀), 홈(앱·정적 본문)의 `/rank/`·`/stats/` 링크, 마지막 갱신 줄 강조와 좁은 화면 머리글 수집 시각 알약 잘림 수정 |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { addDaysISO, dow, FLAG_LABELS, RATE_CONDS, SIDOS, type Filters, type Kind } from '../lib/data';
+import { addDaysISO, FLAG_LABELS, RATE_CONDS, SIDOS, type Filters, type Kind } from '../lib/data';
 import { MultiSelect, Select } from './Dropdown';
+import { weekendRange } from '../lib/quick.mjs';
 
 interface Props {
   filters: Filters;
@@ -34,11 +35,10 @@ export function FilterBar({ filters: f, base, set, reset, locate, hasOrigin, fav
   const clamp = (d: string) => (d < min ? min : d > max ? max : d);
 
   // 빠른 기간: 이번 주말, 다음 주말, 2주, 전체
-  const nextSat = (offsetWeeks: number) => addDaysISO(min, (6 - dow(min) + 7) % 7 + offsetWeeks * 7);
   const quick = [
     { value: 'all', label: '전체 기간', from: min, to: max, weekend: false },
-    { value: 'w0', label: '이번 주말', from: addDaysISO(nextSat(0), -1), to: nextSat(0), weekend: true },
-    { value: 'w1', label: '다음 주말', from: addDaysISO(nextSat(1), -1), to: nextSat(1), weekend: true },
+    { value: 'w0', label: '이번 주말', ...weekendRange(min, max, 0), weekend: true },
+    { value: 'w1', label: '다음 주말', ...weekendRange(min, max, 1), weekend: true },
     { value: '2w', label: '앞으로 2주', from: min, to: addDaysISO(min, 13), weekend: false },
     { value: '4w', label: '앞으로 4주', from: min, to: addDaysISO(min, 27), weekend: false },
   ].map((q) => ({ ...q, from: clamp(q.from), to: clamp(q.to) }));
