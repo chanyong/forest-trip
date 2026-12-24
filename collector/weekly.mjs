@@ -3,10 +3,12 @@
 //
 // { week, monday, generatedAt, start(조회 시작일), days(조회 일수),
 //   requests: [성공, 실패],     // 그 회차의 수집 요청 수(수집기가 넘길 때만)
+//   naverAt,                    // 네이버 별점·리뷰 수를 모은 날짜(YYYY-MM-DD, 월 1회 수동 갱신이라 스냅샷보다 오래됐을 수 있다)
 //   weekends: { this: [체크인 날짜], next: [체크인 날짜] },
 //   changes: { total, since },   // 센 새 빈자리 건수와 가장 이른 시각. changes.json 이 2,000건에서 잘리므로 72시간보다 짧을 수 있다
 //   forests: [{ id, name, type, sido, sidoName, sigungu,
 //     fresh,                     // 최근 72시간에 새로 빈 자리 수
+//     naver: [별점 | null, 방문자 리뷰 수, 블로그 리뷰 수] | null,   // 네이버 지도(플레이스). 별점 구역은 stats-pages.json 의 naverRating 으로 따로 끈다
 //     kinds: { '01' 숙소 | '02' 야영장: {
 //       we, wd,                  // forest.booking 그대로 [예약된 칸, 받는 칸] (조회 기간 전체)
 //       open: [이번 주말, 다음 주말],  // 예약가능 객실·날짜 칸 수
@@ -68,7 +70,8 @@ export function buildWeekly(status, changes, req) {
       kinds[k] = { we: b?.we ?? [0, 0], wd: b?.wd ?? [0, 0], open: [open(thisWe), open(nextWe)], price: priceOf(goods) };
     }
     const { id, name, type, sido, sidoName, sigungu } = f;
-    return { id, name, type, sido, sidoName, sigungu, fresh: fresh.get(id) || 0, kinds };
+    const naver = f.naver ? [f.naver.s ?? null, f.naver.v, f.naver.b] : null;
+    return { id, name, type, sido, sidoName, sigungu, fresh: fresh.get(id) || 0, naver, kinds };
   });
 
   return {
@@ -76,7 +79,8 @@ export function buildWeekly(status, changes, req) {
     generatedAt: status.generatedAt,
     start: dateOf(0),
     days: status.days,
-    ...(req ? { requests: [req.ok, req.fail] } : {}),
+    ...(req?.ok != null ? { requests: [req.ok, req.fail] } : {}),
+    ...(req?.naverAt ? { naverAt: req.naverAt } : {}),
     weekends: { this: thisWe.map(dateOf), next: nextWe.map(dateOf) },
     changes: { total: changes.length, since: changes.reduce((m, c) => (!m || c.at < m ? c.at : m), null) },
     forests,
@@ -99,7 +103,7 @@ export async function writeWeekly(dir, status, changes, req) {
 /** 수집기용: 실패해도 던지지 않는다(수집은 계속). 요청 실패가 많은 회차는 건너뛰고 다음 수집에 맡긴다. */
 export async function recordWeekly(dir, status, changes, req) {
   try {
-    if (req && req.fail / (req.ok + req.fail) > MAX_FAIL_RATIO) {
+    if (req?.ok != null && req.fail / (req.ok + req.fail) > MAX_FAIL_RATIO) {
       console.error(`주간 스냅샷 건너뜀: 요청 실패 ${req.fail}/${req.ok + req.fail}`);
       return null;
     }
