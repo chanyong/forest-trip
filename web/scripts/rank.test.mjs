@@ -1,7 +1,7 @@
 // 이슈 #62: 순위 계산(src/lib/rank.mjs). 동률·표본·값 없음·시설 유형 분리·전주 비교.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MIN_SAMPLE, rank } from '../src/lib/rank.mjs';
+import { MIN_SAMPLE, MIN_REVIEWS, rank } from '../src/lib/rank.mjs';
 
 const kind = (we, wd = [0, 0], open = [0, 0], price = null) => ({ we, wd, open, price });
 const forest = (id, name, kinds, extra = {}) => ({
@@ -128,6 +128,23 @@ test('이전 주가 없거나 바로 전주가 아니면 빈 결과', () => {
   for (const prev of [undefined, null, old]) {
     assert.deepEqual(rank(cur, { metric: 'up', kind: '01', prev }), { items: [], excluded: 0 });
   }
+});
+
+test('별점은 방문자 리뷰 100건 이상인 곳 안에서 높은 순', () => {
+  assert.equal(MIN_REVIEWS, 100);
+  const s = snap([
+    forest('1', '가', {}, { naver: [4.5, 100, 9] }),
+    forest('2', '나', {}, { naver: [4.9, 99, 9] }),   // 리뷰 부족
+    forest('3', '다', {}, { naver: [null, 500, 9] }), // 별점 없음
+    forest('4', '라', {}, { naver: [4.5, 300, 9] }),
+    forest('5', '마', {}, { naver: null }),            // 네이버 연결 없음: 세지 않는다
+    forest('6', '바', {}, { naver: [4.61, 150, 9] }),
+    forest('7', '사', {}),                             // 옛 스냅샷(naver 없음)
+  ]);
+  const got = rank(s, { metric: 'rating' });
+  assert.deepEqual(pick(got), [[1, '바', 4.61, 150], [2, '라', 4.5, 300], [2, '가', 4.5, 100]]);
+  assert.equal(got.excluded, 2);
+  assert.deepEqual(pick(rank(s, { metric: 'rating', minSample: 0 }))[0], [1, '나', 4.9, 99]);
 });
 
 test('모르는 순위 이름이나 빠진 시설 유형은 오류', () => {

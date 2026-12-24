@@ -53,7 +53,7 @@ test('리포트에 필요한 값을 담는다', () => {
   assert.deepEqual(w.weekends, { this: ['2026-12-25', '2026-12-26'], next: ['2027-01-01', '2027-01-02'] });
   const [a, b] = w.forests;
   assert.deepEqual(a, {
-    id: '1', name: '가', type: '국립', sido: '2', sidoName: '강원', sigungu: '춘천시', fresh: 2,
+    id: '1', name: '가', type: '국립', sido: '2', sidoName: '강원', sigungu: '춘천시', fresh: 2, naver: null,
     // 이번 주말(4·5번 칸): a 2칸 + b 1칸. 다음 주말(11·12번 칸): a 2칸 + b 1칸
     kinds: { '01': { we: [3, 4], wd: [1, 20], open: [3, 3], price: [75100, 70000] } },
   });
@@ -96,6 +96,17 @@ test('기록이 실패해도 recordWeekly 는 던지지 않는다', async (t) =>
   assert.match(errors[0], /주간 스냅샷 실패\(수집은 계속\)/);
 });
 
+test('네이버 별점·리뷰 수와 기준일을 담는다(이슈 #61 대표 결정)', () => {
+  const st = structuredClone(status);
+  st.forests[0].naver = { id: 'x', v: 281, b: 366, s: 4.48 };
+  st.forests[1].naver = { id: 'y', v: 660, b: 461, s: null };
+  const w = buildWeekly(st, [], { naverAt: '2026-10-26' });
+  assert.equal(w.naverAt, '2026-10-26');
+  assert.equal('requests' in w, false);
+  assert.deepEqual(w.forests.map((f) => f.naver), [[4.48, 281, 366], [null, 660, 461]]);
+  assert.equal(buildWeekly(status, []).forests[0].naver, null);
+});
+
 test('요청 실패가 많은 회차는 그 주 스냅샷으로 굳히지 않는다', async (t) => {
   const dir = tmp(t);
   const errors = [];
@@ -112,6 +123,6 @@ test('요청 실패가 많은 회차는 그 주 스냅샷으로 굳히지 않는
 test('수집기가 호출하고 워크플로가 커밋한다', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   // 휴양림 수를 제한한 시험 실행은 그 주 스냅샷을 굳히지 않는다
-  assert.match(read('../../collector/crawl.mjs'), /if \(!LIMIT_FORESTS\) await recordWeekly\(WEEKLY_DIR, status, items, \{ ok, fail \}\);/);
+  assert.match(read('../../collector/crawl.mjs'), /if \(!LIMIT_FORESTS\) await recordWeekly\(WEEKLY_DIR, status, items, \{ ok, fail, naverAt \}\);/);
   assert.match(read('../../.github/workflows/crawl.yml'), /\[ -d data\/weekly \] && git add data\/weekly \|\| true/);
 });
