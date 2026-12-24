@@ -67,6 +67,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 - `collector/stats.mjs`는 예약률 계산을 맡는다. 예약된 날은 대기·F, 예약 받는 날은 A+대기+F로 센다. 주말은 체크인 다음 날이 토·일·공휴일인 숙박이고, 표본이 10 미만이면 표시하지 않는다.
 - 주간 스냅샷(`collector/weekly.mjs`, 이슈 #62): 수집이 끝났을 때 이번 주(KST 월요일 시작 ISO 주) 파일 `data/weekly/YYYY-Www.json` 이 없으면 한 번 만들고, 덮거나 지우지 않는다(`LIMIT_FORESTS` 시험 실행은 건너뜀). 꼴은 모듈 주석. 순위 계산은 `web/src/lib/rank.mjs`(순수 함수, 정적 생성·수집기 공용, 예약률 표본 기준 100칸). `changes.json` 이 2,000건에서 잘려 '새로 빈 자리'는 72시간보다 짧을 수 있다(`changes.since`).
 - 통계 페이지(이슈 #61, 빌드 때 정적 생성): 주간 리포트 `/weekly/`(목록)·`/weekly/<YYYY-Www>/`(스냅샷 파일마다, 지난 주도 계속 생성). 본문은 `web/scripts/weekly-report.mjs`(순수 함수), `/rank/`·`/stats/` 와 같이 쓰는 켜기·끄기·스냅샷 읽기·순위 표·안내문은 `web/scripts/stats-pages.mjs`. `data/weekly` 가 비어 있으면 페이지·sitemap·llms 줄·내부 링크(`/insights/`, `/vacancy/all/this-weekend/`)를 만들지 않는다.
+  - 조회 화면 `/stats/`(#65): 휴양림 전체 한 표. 스냅샷 파일이 아니라 **빌드 때의 최신 수집값**(`buildWeekly(status, changes)`, `naverAt` 은 `data/naver.json` 의 가장 늦은 `at`)으로 만들고, '지난주 대비' 열만 `data/weekly` 의 연속한 두 주가 있을 때 생긴다. 본문 `web/scripts/stats-table.mjs`, 정렬·거르기 `web/public/stats.js`(순수 함수를 export 해 빌드·테스트가 같은 코드를 쓴다, 상태는 주소 쿼리 sort·dir·region·type·kind·q). 내부 링크는 `/insights/`·`/forest/`. `enabled: false` 면 함께 빠지고 `naverRating: false` 면 별점·리뷰 수 열이 빠진다. 검사 `scripts/stats-table.test.mjs`.
   - 켜기·끄기: `web/src/lib/stats-pages.json`. `enabled: false` 면 통계 페이지 전체(페이지·sitemap·llms.txt·내부 링크)가 빠지고, `naverRating: false` 면 네이버 별점 구역·열만 빠진다(이용 조건 미확인, #61 대표 결정 D-20261224-26). 별점이 없는 옛 스냅샷은 별점 구역이 자동으로 빠진다. 검사 `scripts/weekly-report.test.mjs`(임시 폴더 빌드는 `SUPGAJA_DIST`·`SUPGAJA_WEEKLY_DIR`·`SUPGAJA_STATS_FILE` 환경변수 사용).
 - `collector/backfill-stats.mjs`는 집계 방식이나 요금을 바꿨을 때 기존 status.json을 다시 계산하는 1회용 스크립트다.
 - `web/src/lib/holidays.json`은 공휴일 목록이다. 웹과 수집기가 같이 쓰며 연 1회 갱신한다.
@@ -147,6 +148,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 12-22 | (이번 PR) | 이슈 #58 ㉡ 화면: 오늘(KST)보다 앞선 날짜를 앱·정적 생성에서 뺌(`web/src/lib/past.mjs`, 정적 페이지는 `data-d` 줄을 화면에서도 숨김), 목록의 휴양림 이름 → `/forest/<id>`(팝업은 '빠른 보기' 버튼), 사이트맵에서 `?view=` 3개 제외, 머리글(640px 이하는 '마지막 갱신' 아래)·바닥글에 '예약 달력'(/reservation/). qc.mjs 의 팝업 열기 대상을 `.ftable .preview` 로 변경 |
 | 12-24 | (#62) | 주간 스냅샷 `data/weekly` 와 순위 계산 모듈 `rank.mjs`. 화면 변화 없음, 첫 파일은 병합 뒤 첫 수집 때 생긴다 |
 | 12-24 | #63 | 주간 리포트 `/weekly/` 추가(주말·평일 예약률, 지역별, 요금, 새로 빈 자리, 전주 대비, 야영장, 네이버 별점). 통계 페이지 공용 모듈과 켜기·끄기 |
+| 12-24 | #65 | 통계 조회 화면 `/stats/`(휴양림 전체 비교표: 정렬·지역/운영/이름 거르기·숙소/야영장, 주소에 상태 저장) |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.
