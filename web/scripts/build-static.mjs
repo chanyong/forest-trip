@@ -22,10 +22,12 @@ import { buildWeekendJson } from './weekend.mjs';
 import { loadHistory, trendSection } from './trend.mjs';
 import { computeStats, historySeries, insightsBody } from './insights.mjs';
 import { detailSection } from './forest-detail.mjs';
+import { roomsSection, rulesSection } from './forest-rooms.mjs';
+import { buildForestRank } from './forest-rank.mjs';
 import { splitForests } from '../src/lib/forest-pages.mjs';
 import { buildCuration } from './curation.mjs';
 import { buildReservationGuide } from './reservation.mjs';
-import { statsEnabled, ratingEnabled, readWeekly } from './stats-pages.mjs';
+import { statsEnabled, ratingEnabled, readWeekly, REBUILD_LINE } from './stats-pages.mjs';
 import { buildWeeklyPages } from './weekly-report.mjs';
 import { buildRankPages, latestNaverAt } from './rank-pages.mjs';
 import { buildStatsPage } from './stats-table.mjs';
@@ -311,7 +313,8 @@ const write = (rel, html) => {
   }).replace('</main>', '</main>\n' + networkBand).replace('<meta name="viewport"', '<meta name="robots" content="noindex,follow" />\n<meta name="viewport"');
   write('network', html);
 }
-const stampLine = `<p class="stamp">마지막 갱신 ${esc(kstTime)} · 출처 숲나들e 월별 예약현황 · 1박 체크인 기준, 하루 여러 번 갱신</p>`;
+const stampLine = `<p class="stamp">마지막 갱신 ${esc(kstTime)} · 출처 숲나들e 월별 예약현황 · 1박 체크인 기준, 하루 여러 번 갱신</p>
+${REBUILD_LINE}`;
 
 // ---- 2-2. 시즌 랜딩·허브 (이슈 #36): 페이지 내용은 curation.mjs, 여기서는 틀(page)에 끼워 쓴다 ----
 // 고유 데이터가 없는 휴양림은 정적 페이지를 만들지 않는다(이슈 #51). 링크는 앱 화면(/?forest=)으로 잇는다.
@@ -341,15 +344,18 @@ const ranks = buildRankPages({
   enabled: statsEnabled(STATS_FILE),
   rating: ratingEnabled(STATS_FILE),
   snapshot: liveSnapshot,
-  ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr },
+  ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr, statsPath: statsEnabled(STATS_FILE) ? '/stats/' : null },
   weeklyHtml: weekly.linkHtml,
 });
 const statsTable = buildStatsPage({
   enabled: statsEnabled(STATS_FILE),
   snapshot: liveSnapshot,
   weekly: readWeekly(process.env.SUPGAJA_WEEKLY_DIR || path.join(WEB, '../data/weekly')),
-  ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr, rating: ratingEnabled(STATS_FILE) },
+  ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr, rating: ratingEnabled(STATS_FILE), rankPath: ranks.pages.length ? '/rank/' : null },
 });
+
+// 휴양림 페이지의 순위 한 줄(이슈 #51). 순위 페이지와 같은 스냅샷을 쓰고, 설정이 꺼지면 빈다
+const forestRank = buildForestRank({ enabled: statsEnabled(STATS_FILE), snapshot: liveSnapshot, regions: REGIONS, paths: ranks.pages.map((p) => p.urlPath) });
 
 // ---- 3. 휴양림별 페이지 ----
 const recentByForest = new Map(); // 최근 72시간 안에 새로 열린(취소 등) 자리 중 지금도 비어 있는 것
@@ -362,7 +368,8 @@ for (const c of changes) {
   recentByForest.get(c.forest).push({ ...c, g: x.g, iso: isoOf(c.date) });
 }
 
-// 시설 안내 구역(이슈 #22)은 상위 30곳에만 붙인다(src/lib/top-forests.json). 표본 검수 통과 전 전체 공개 금지.
+// 시설 안내 구역(이슈 #22: AI 로 쓴 고유 문단·이용 팁)은 상위 30곳에만 붙인다(src/lib/top-forests.json). 표본 검수 통과 전 전체 공개 금지.
+// 계산값 표인 '객실 구성·요금표'(forest-rooms.mjs)는 대표 결정(12-24, 이슈 #51)으로 휴양림 페이지 전부에 낸다. 조건: 구역 안에 출처·수집일·결제 금액 안내·수량 단서.
 const TOP = new Set(JSON.parse(fs.readFileSync(path.join(WEB, 'src/lib/top-forests.json'), 'utf8')).forests.map((x) => x.id));
 const urls = [];
 for (const f of pageForests) {
@@ -397,7 +404,7 @@ for (const f of pageForests) {
   const body = `
 <p class="crumb"><a href="/">홈</a> › <a href="/forest/">휴양림</a> › <a href="/vacancy/${reg?.slug}/">${esc(reg?.name || f.sidoName)}</a></p>
 <h1>${esc(f.name)} 빈자리·예약 현황</h1>
-<p class="lead"><span class="badge">${esc(f.type)}</span> ${esc(f.addr || `${f.sidoName} ${f.sigungu}`)}${f.tel ? ` · <a href="tel:${esc(f.tel)}">${esc(f.tel)}</a>` : ''}${f.checkin ? ` · 입실 ${esc(f.checkin)}` : ''}${f.checkout ? ` · 퇴실 ${esc(f.checkout)}` : ''}</p>
+<p class="lead"><span class="badge">${esc(f.type)}</span> ${esc(f.addr || `${f.sidoName} ${f.sigungu}`)}${f.tel ? ` · <a href="tel:${esc(f.tel)}">${esc(f.tel)}</a>` : ''}</p>
 ${stampLine}
 <div class="cards">
   ${kinds.map((k) => `<div class="card"><div class="k">${kindName(k)}</div><div class="v">${countOf(k)}<small>${k === '01' ? '실' : '곳'}</small></div></div>`).join('')}
@@ -407,6 +414,7 @@ ${stampLine}
   ${prices.map(([k, p]) => `<div class="card"><div class="k">${kindName(k)} 주말 1박 평균</div><div class="v">${fmtWon(p)}</div></div>`).join('')}
   ${kinds.map((k) => { const r = rateOf(f, k); return r.we != null || r.wd != null ? `<div class="card"><div class="k">${kindName(k)} 예약률(주말/평일)</div><div class="v">${r.we ?? '-'}%<small>/ ${r.wd ?? '-'}%</small></div></div>` : ''; }).join('')}
 </div>
+${forestRank(f.id)}
 <div class="actions">
   <a class="btn primary" href="/?forest=${encodeURIComponent(f.id)}">객실별 날짜 자세히 보기</a>
   <button type="button" class="btn alert" data-alert="${alertAttr({ label: `${f.name} 빈자리`, filters: [{ key: 'forestId', op: 'eq', value: f.id }] })}">🔔 빈자리 알림 받기</button>
@@ -414,12 +422,13 @@ ${stampLine}
   ${f.url ? `<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">휴양림 홈페이지 ↗</a>` : ''}
 </div>
 ${trendSection(HISTORY, f.id, kinds, kindName)}
-${pol ? `<h2>예약은 언제 열리나요?</h2><div class="note">${pol.html}</div>` : ''}
+${rulesSection(f, pol)}
 ${recent.length ? `<h2>최근 새로 빈 자리 <span class="fsub">(최근 72시간 안에 예약완료·대기에서 예약가능으로 바뀐 자리, 지금도 비어 있음)</span></h2>
 <ul class="flist">${recent.slice(0, 12).map((c) => `<li data-d="${c.iso}"><b>${mdw(c.iso)}</b> ${esc(c.g.cls)} ${esc(c.g.name)}${c.at === generatedAt ? '<span class="new">NEW</span>' : ''}<div class="fsub">${kstFmt(c.at)} 수집에서 확인</div></li>`).join('')}</ul>` : ''}
 <h2>날짜별 빈자리 <span class="fsub">(체크인 날짜 기준 1박, 빨간 날짜는 주말·연휴 숙박)</span></h2>
 ${dates.length ? `<table><thead><tr><th>체크인</th>${kinds.map((k) => `<th>${kindName(k)} 예약가능</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
 ${dates.length > 60 ? `<p class="fsub">외 ${dates.length - 60}일 더 있음 — <a href="/?forest=${encodeURIComponent(f.id)}">전체 보기</a></p>` : ''}` : '<p class="note">지금은 숲나들e에 예약가능으로 표시된 날짜가 없습니다. 취소가 나오면 알림으로 받아 보세요.</p>'}
+${roomsSection(f, generatedAt)}
 ${TOP.has(f.id) ? detailSection(f, generatedAt) : ''}
 ${nearby.length ? `<h2>${esc(reg?.name || f.sidoName)}의 다른 휴양림</h2><ul class="flist">${nearby.map(({ x, n }) => `<li><a href="${forestUrl(x)}">${esc(x.name)}</a><div class="fsub">${esc(x.sigungu)} · 빈자리 ${n}일</div></li>`).join('')}</ul>` : ''}
 ${cur.relatedHtml(f)}
@@ -493,12 +502,27 @@ for (const r of [ALL, ...REGIONS]) {
       { key: 'date', op: 'between', value: [p.from, p.to] },
       ...(p.weekend ? [{ key: 'weekend', op: 'eq', value: true }] : []),
     ];
+    // 이동 경로. 마지막 칸이 이 페이지이고, /vacancy/all/ 페이지는 없어 전국은 시기와 한 칸으로 적는다
+    const trail = [
+      { name: '홈', path: '/' },
+      { name: '휴양림', path: '/forest/' },
+      ...(r === ALL ? [{ name: `${r.name} ${p.name}`, path: urlPath }] : [{ name: r.name, path: `/vacancy/${r.slug}/` }, ...(p.slug ? [{ name: p.name, path: urlPath }] : [])]),
+    ];
+    const listed = list.slice(0, 80);
+    const jsonld = [{
+      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+      itemListElement: trail.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: i ? x.name : '숲가자', item: SITE + x.path })),
+    }, ...(listed.length ? [{
+      '@context': 'https://schema.org', '@type': 'ItemList', name: title,
+      itemListElement: listed.map(({ f }, i) => ({ '@type': 'ListItem', position: i + 1, name: f.name, ...(HAS_PAGE.has(f.id) ? { url: SITE + forestUrl(f) } : {}) })),
+    }] : [])];
     const body = `
-<p class="crumb"><a href="/">홈</a> › <a href="/forest/">휴양림</a> › ${esc(r.name)}${p.slug ? ` › ${p.name}` : ''}</p>
+<p class="crumb">${[...trail.slice(0, -1).map((x) => `<a href="${x.path}">${esc(x.name)}</a>`), esc(trail.at(-1).name)].join(' › ')}</p>
 <h1>${esc(title)}</h1>
 <p class="lead">${p.slug ? `${when} ` : ''}${esc(r.name)} 자연휴양림 숙소·야영장 중 숲나들e에 예약가능으로 나온 곳 <b>${list.length}곳</b>입니다. 빈자리가 많은 순으로 정리했습니다.</p>
 ${stampLine}
-<nav class="chips" aria-label="시기" style="margin-top:14px">${PERIODS.filter((q) => r !== ALL || q.slug).map((q) => `<a href="/vacancy/${r.slug}/${q.slug ? q.slug + '/' : ''}"${q === p ? ' aria-current="page"' : ''}>${q.slug ? q.name : '전체 기간'}</a>`).join('')}</nav>
+<h2>다른 시기·지역 보기</h2>
+<nav class="chips" aria-label="시기">${PERIODS.filter((q) => r !== ALL || q.slug).map((q) => `<a href="/vacancy/${r.slug}/${q.slug ? q.slug + '/' : ''}"${q === p ? ' aria-current="page"' : ''}>${q.slug ? q.name : '전체 기간'}</a>`).join('')}</nav>
 <nav class="chips" aria-label="지역" style="margin-top:8px">${[ALL, ...REGIONS].filter((x) => x !== ALL || p.slug).map((x) => `<a href="/vacancy/${x.slug}/${p.slug ? p.slug + '/' : ''}"${x === r ? ' aria-current="page"' : ''}>${esc(x.name)}</a>`).join('')}</nav>
 ${cur.chipNav('')}
 <div class="actions">
@@ -507,12 +531,13 @@ ${cur.chipNav('')}
 </div>
 ${r === ALL && p.slug === 'this-weekend' ? weekly.linkHtml : ''}
 ${p.slug ? '' : ranks.vacancyHtml(r.slug)}
-${list.length ? `<table style="margin-top:16px"><thead><tr><th>휴양림</th><th>빈자리(체크인 날짜 · 숙소/야영장)</th></tr></thead><tbody>
-${list.slice(0, 80).map(({ f, byDate }) => `<tr><td><a href="${forestUrl(f)}"><b>${esc(f.name)}</b></a><div class="fsub">${esc(f.type)} · ${esc(f.sigungu)}</div></td><td>${byDate.slice(0, 8).map((d) => `<div data-d="${d.iso}"><span class="${isWeekendStay(d.iso) ? 'rest' : ''}">${mdw(d.iso)}</span> ${d.a ? `숙소 <span class="num">${d.a}</span>` : ''}${d.a && d.b ? ' · ' : ''}${d.b ? `야영 <span class="num">${d.b}</span>` : ''}</div>`).join('')}${byDate.length > 8 ? `<div class="fsub">외 ${byDate.length - 8}일</div>` : ''}</td></tr>`).join('\n')}
+<h2>빈자리가 있는 휴양림</h2>
+${list.length ? `<table><thead><tr><th>휴양림</th><th>빈자리(체크인 날짜 · 숙소/야영장)</th></tr></thead><tbody>
+${listed.map(({ f, byDate }) => `<tr><td><a href="${forestUrl(f)}"><b>${esc(f.name)}</b></a><div class="fsub">${esc(f.type)} · ${esc(f.sigungu)}</div></td><td>${byDate.slice(0, 8).map((d) => `<div data-d="${d.iso}"><span class="${isWeekendStay(d.iso) ? 'rest' : ''}">${mdw(d.iso)}</span> ${d.a ? `숙소 <span class="num">${d.a}</span>` : ''}${d.a && d.b ? ' · ' : ''}${d.b ? `야영 <span class="num">${d.b}</span>` : ''}</div>`).join('')}${byDate.length > 8 ? `<div class="fsub">외 ${byDate.length - 8}일</div>` : ''}</td></tr>`).join('\n')}
 </tbody></table>${list.length > 80 ? `<p class="fsub">외 ${list.length - 80}곳은 <a href="/?${esc(appQs)}">숲가자에서 보기</a></p>` : ''}` : '<p class="note">지금은 이 조건에 예약가능한 자리가 없습니다. 취소표가 나오면 알림으로 받아 보세요.</p>'}
 `;
     const desc = `${p.slug ? when + ' ' : ''}${r.name} 자연휴양림 숙소·야영장 예약 빈자리 ${list.length}곳을 빈자리 많은 순으로 정리했습니다. 숲나들e 예약현황을 하루 여러 번 모아 갱신합니다.`;
-    write(urlPath.slice(1, -1), page({ urlPath, title: `${title} · 숲가자`, description: desc, body }));
+    write(urlPath.slice(1, -1), page({ urlPath, title: `${title} · 숲가자`, description: desc, body, jsonld }));
     urls.push({ loc: urlPath, freq: 'hourly', pri: p.slug ? '0.7' : '0.6' });
   }
 }

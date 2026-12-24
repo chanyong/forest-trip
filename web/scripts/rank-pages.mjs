@@ -2,13 +2,11 @@
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o) }
 import fs from 'node:fs';
 import { rank, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, hasRating } from './stats-pages.mjs';
+import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, hasRating, REBUILD, REBUILD_LINE } from './stats-pages.mjs';
 
 const MIN_REGION = 5; // 지역 페이지를 만드는 최소 곳 수
-const MIN_CAMP = 10; // 야영장 표를 덧붙이는 최소 곳 수
+export const MIN_CAMP = 10; // 야영장 표를 덧붙이는 최소 곳 수
 const NATION_TOP = 30;
-// 정적 페이지는 수집마다가 아니라 12시간 구간당 한 번 다시 만든다(#46, #61 결정 6)
-const REBUILD = '이 페이지는 하루 두 번 다시 만듭니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.';
 
 const won = (n) => `${num(n)}원`;
 const pct = (v) => `${v}%`;
@@ -71,6 +69,8 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
   const end = new Date(Date.parse(snapshot.start) + (snapshot.days - 1) * 864e5).toISOString().slice(0, 10);
   const lead = `기준 시각 ${asOf} · 조회 기간 ${snapshot.start} ~ ${end} 체크인(1박)`;
   const name = (r) => forestCell(r, ctx.hasPage);
+  // 비교표(/stats/)로 가는 링크는 전국 쪽에만
+  const statsLink = ctx.statsPath ? `<p class="note"><a href="${ctx.statsPath}">전체 비교표 보기</a></p>` : '';
   const excluded = (sido) => rank(snapshot, { metric: 'weekend', kind: '01', sido }).excluded;
 
   // 만들 수 있는 페이지를 먼저 정한다. 링크는 여기 있는 것만 가리킨다
@@ -137,7 +137,7 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
       body: `${crumb.html}
 <h1>${esc(h1)}</h1>
 <p class="lead">${lead}</p>
-<p class="fsub">${REBUILD}</p>
+${REBUILD_LINE}
 <section data-sec="summary">
 <p>${summary}</p>${note ? `\n<p>${note}</p>` : ''}
 </section>
@@ -149,6 +149,7 @@ ${camp ? `<section data-sec="camp">\n<h2>${esc(camp.heading)}</h2>\n${table(camp
 ${areaNav.length > 1 ? chips('지역', areaNav, urlPath) : ''}
 ${chips('주제', topicNav, urlPath)}
 <p class="note"><a href="${vacancy}">${region ? esc(region.name) : '이번 주말 전국'} 휴양림 빈자리 보기</a></p>
+${region ? '' : statsLink}
 ${weeklyHtml}
 ${statsNotice({ asOf, excluded: excluded(region?.code) })}
 <div class="actions">
@@ -203,6 +204,7 @@ ${statsNotice({ asOf, excluded: excluded(region?.code) })}
 <p>숲나들e 예약현황을 숲가자가 집계한 값입니다. ${REBUILD} 지역은 기준을 채운 휴양림이 ${MIN_REGION}곳 이상인 곳만 따로 보여 줍니다.</p>
 ${nations.map(({ topic }) => `<h2>${topic.heading}</h2>\n${chips(topic.name, regionLinks(topic))}`).join('\n')}
 ${rated.length ? `<h2>네이버 별점 순위</h2>\n${chips('네이버 별점', [{ path: pathOf('rating'), label: '전국' }])}` : ''}
+${statsLink}
 ${weeklyHtml}`,
     jsonld: [indexCrumb.jsonld],
   });

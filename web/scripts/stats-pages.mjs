@@ -32,6 +32,10 @@ export function readWeekly(dir) {
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const num = (n) => Number(n).toLocaleString('en-US');
 
+// 수집값 정적 페이지는 수집마다가 아니라 12시간 구간당 한 번 다시 만든다(#46, #61 결정 6)
+export const REBUILD = '이 페이지는 하루 두 번 다시 만듭니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.';
+export const REBUILD_LINE = `<p class="fsub">${REBUILD}</p>`;
+
 /** ISO 시각 → KST 의 { year, month, day, time:'HH:MM' } */
 export function kst(iso) {
   const k = new Date(Date.parse(iso) + 9 * 3600e3).toISOString();

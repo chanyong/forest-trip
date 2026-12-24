@@ -2,6 +2,8 @@
 // 입력은 수집 데이터(status.json)뿐이다. 새 수집·외부 소개문·이미지·네이버 리뷰·별점은 쓰지 않는다.
 // 문장은 모두 계산값에서 만들고, 사실·출처·확인일을 적는다. 광고·제휴·예약 대행 표현은 없다.
 
+import { REBUILD_LINE } from './stats-pages.mjs';
+
 const KIND_NAME = { '01': '숙소', '02': '야영장' };
 const UNIT = { '01': '실', '02': '곳' };
 
@@ -290,7 +292,7 @@ ${SOURCE(' 빈자리는 해당 유형 사이트 중 예약가능(A)이 하나라
 
   // ---- 연결: 칩 내비게이션과 휴양림별 관련 링크 ----
   const chipNav = (currentPath, label = '시즌·테마 모음') => `<p class="fsub" style="margin:14px 0 0">${label}</p><nav class="chips" aria-label="${label}" style="margin-top:4px">${pages.map((p) => `<a href="${p.urlPath}"${p.urlPath === currentPath ? ' aria-current="page"' : ''}>${esc(p.name)}</a>`).join('')}</nav>`;
-  for (const p of pages) p.body = p.body.replace(/(<p class="stamp">[^\n]*<\/p>)/, `$1\n${chipNav(p.urlPath)}`);
+  for (const p of pages) p.body = p.body.replace(/(<p class="stamp">[^\n]*<\/p>)/, `$1\n${REBUILD_LINE}\n${chipNav(p.urlPath)}`);
   // 노출이 막 끝난 시즌: 이미 색인·공유된 주소가 404 가 되지 않도록 종료 안내 페이지를 남긴다(noindex, sitemap·내비·llms 제외)
   const expired = [];
   for (const sn of SEASONS) {

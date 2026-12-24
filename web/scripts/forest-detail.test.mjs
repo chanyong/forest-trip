@@ -39,13 +39,13 @@ test('문단 유사도: 표본 20곳과 상위 30곳 모두 기준값 미만', (
   assert.ok(similarity('가 나 다 라', '마 바 사 아') < 0.1);
 });
 
-test('detailSection: 출처·확인일·표를 담고 외부 소개문·광고 문구가 없다', () => {
+test('detailSection: 출처·확인일을 담고(표는 객실 구성·요금표로 옮김, 이슈 #51) 외부 소개문·광고 문구가 없다', () => {
   const f = byId.get(top.forests[0].id);
   const h = detailSection(f, status.generatedAt);
   assert.match(h, /시설 안내/);
   assert.match(h, /출처: 숲나들e/);
   assert.match(h, /확인일 \d{4}-\d{2}-\d{2}/);
-  assert.match(h, /<table>/);
+  assert.doesNotMatch(h, /<table/);
   assert.doesNotMatch(h, /제휴|광고|<img/);
 });
 
