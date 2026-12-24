@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl, MAP_STYLE } from '../lib/maplibre';
 import {
-  addDaysISO, cellClass, dow, DOW, FLAG_LABELS, fmtWon, goodsPasses, holidayName, isoOf, isOpen, isWeekendStay, kindName,
-  naverPlaceUrl, rateOf, RESERVE_URL, statusLabel, statusShort, weekendPriceOf, type Filters, type Forest, type Status,
+  addDaysISO, dow, DOW, fmtWon, goodsPasses, isoOf, isOpen, isWeekendStay, kindName,
+  naverPlaceUrl, rateOf, weekendPriceOf, type Filters, type Forest, type Status,
 } from '../lib/data';
 import { policyInfo } from '../lib/policy.mjs';
 import { hasUniqueData } from '../lib/forest-pages.mjs';
+import { reserveUrl } from '../lib/reserve.mjs';
+import { cellKey, LEGEND } from '../lib/cell.mjs';
+import { hasFeedback, openFeedback } from '../lib/feedback';
+import { RoomGrid, type Cell } from './RoomGrid';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 
@@ -26,14 +30,34 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
   const start = isoOf(status.start);
   const mapBox = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const reserveHref = reserveUrl(f.url);
+  const [selected, setSelected] = useState<Cell | null>(null); // 눌러서 패널을 연 칸
+  const [noFeedback, setNoFeedback] = useState(false);
+
+  // 패널을 닫으면 초점을 그 칸으로 돌려준다
+  const select = useCallback((c: Cell | null) => {
+    if (!c && selected) panel.current?.querySelector<HTMLElement>(`[data-cell="${cellKey(selected)}"]`)?.focus();
+    setSelected(c);
+  }, [selected]);
+
+  const report = () => {
+    if (!hasFeedback()) { setNoFeedback(true); return; }
+    onClose();
+    // 팝업이 닫히고(뒤로가기 처리) 초점이 돌아간 뒤에 연다
+    const open = (left: number) => setTimeout(() => (document.querySelector('.drawer') && left > 0 ? open(left - 1) : openFeedback()), 100);
+    open(20);
+  };
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return; }
+      if (e.key === 'Escape') {
+        if (selected) select(null); else onClose();
+        return;
+      }
       // 초점이 팝업 안에서만 돌도록 가둔다
       if (e.key !== 'Tab' || !panel.current) return;
       const items = [...panel.current.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), select, input, [tabindex]:not([tabindex="-1"])')]
-        .filter((el) => el.offsetParent !== null);
+        .filter((el) => el.offsetParent !== null && el.tabIndex >= 0);
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
       const inside = panel.current.contains(document.activeElement);
@@ -43,7 +67,13 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
     addEventListener('keydown', k);
     document.body.style.overflow = 'hidden';
     return () => { removeEventListener('keydown', k); document.body.style.overflow = ''; };
-  }, [onClose]);
+  }, [onClose, selected, select]);
+
+  // 방향키·패널로 화면이 따라갈 때 위에 붙어 있는 머리 부분에 가려지지 않게
+  useEffect(() => {
+    const hd = panel.current?.querySelector<HTMLElement>('.drawer-hd');
+    if (panel.current && hd) panel.current.style.scrollPaddingTop = `${hd.offsetHeight}px`;
+  }, [f]);
 
   useEffect(() => {
     if (!mapBox.current || f.lat == null || f.lng == null) return;
@@ -67,8 +97,6 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
     return first;
   }, [f, lastIdx]);
   const cols = Array.from({ length: lastIdx - firstIdx + 1 }, (_, k) => firstIdx + k);
-  const template = `200px repeat(${cols.length}, 32px)`;
-  const width = 200 + cols.length * 32;
 
   const kinds = [...new Set(f.goods.map((g) => g.kind))].sort();
   const openCount = f.goods.reduce((n, g) => n + [...g.s].filter((c) => c === 'A').length, 0);
@@ -107,7 +135,7 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
         </div>
         <div className="drawer-bd">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a className="btn primary" href={RESERVE_URL} target="_blank" rel="noreferrer" data-ga-item={f.name}>숲나들e에서 예약하기 <small>(로그인 필요)</small> ↗</a>
+            <a className="btn primary" href={reserveHref} target="_blank" rel="noreferrer" data-ga-item={f.name}>숲나들e에서 예약하기 <small>(로그인 필요)</small> ↗</a>
             {f.url && <a className="btn" href={f.url} target="_blank" rel="noreferrer">휴양림 홈페이지 ↗</a>}
             <a className="btn" href={naverPlaceUrl(f)} target="_blank" rel="noreferrer">네이버 리뷰·지도 ↗</a>
             <a className="btn" href={`https://map.kakao.com/?q=${encodeURIComponent(f.name)}`} target="_blank" rel="noreferrer">카카오맵</a>
@@ -123,50 +151,26 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
             </div>
           )}
           {f.lat != null && <div className="minimap" ref={mapBox} />}
+          <ul className="legend" aria-label="칸 글자의 뜻">
+            {LEGEND.map((x) => <li key={x.code}><b>{x.short}</b> {x.label}{x.code === '1' ? '(숫자는 대기 순번)' : ''}</li>)}
+          </ul>
           {kinds.map((k) => {
             const list = f.goods.filter((g) => g.kind === k);
             return (
               <section key={k} className="panel">
                 <div className="grid-tools"><b style={{ color: 'var(--ink)' }}>{kindName(k)}</b> {list.length}개 · 테두리 = 현재 검색 조건 충족</div>
-                <div style={{ overflowX: 'auto' }}>
-                  <div style={{ width }}>
-                    <div className="ghead" style={{ gridTemplateColumns: template, width, position: 'static' }}>
-                      <div className="gname">객실</div>
-                      {cols.map((i) => {
-                        const iso = addDaysISO(start, i);
-                        const wd = dow(iso);
-                        const hol = holidayName(iso);
-                        return (
-                          <div key={i} className={`gcell${hol ? ' hol' : wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}`} title={hol}>
-                            <span>{i === firstIdx || iso.endsWith('-01') ? `${+iso.slice(5, 7)}/` : ''}{+iso.slice(8)}<br />{DOW[wd]}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {list.map((g) => (
-                      <div key={g.id} className="grow-g" style={{ gridTemplateColumns: template, width }}>
-                        <div className="gname" title={`${g.cls} ${g.name} · ${g.cap}인 · ${g.area}${g.pr ? ` · 평일 ${fmtWon(g.pr[0])} · 주말 ${fmtWon(g.pr[1])} · 성수기 ${fmtWon(g.pr[3])}` : ''} · ${g.flags.split('').map((c) => FLAG_LABELS[c]).join(', ')}`}>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.name}</span>
-                          <span className="fsub">{g.cls} {g.cap ? `${g.cap}인` : ''}{g.pr ? ` · 주말 ${fmtWon(g.pr[1])}` : ''}</span>
-                        </div>
-                        {cols.map((i) => {
-                          const c = g.s[i] || '.';
-                          return (
-                            <div key={i} className={`gcell ${cellClass(c)}${matches(g, i) ? ' s-hit' : ''}`} title={`${addDaysISO(start, i)} ${statusLabel(c)}`}>
-                              {statusShort(c)}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <RoomGrid forest={f} label={kindName(k)} list={list} cols={cols} start={start} matches={matches}
+                  selected={selected} onSelect={select} onAlert={onAlert} />
               </section>
             );
           })}
           <p className="fsub">
             객실별 정원·면적·편의시설은 숲나들e 공개 정보 기준입니다. 반려견 동반은 반려견 표시 객실만 가능합니다.
           </p>
+          <div>
+            <button type="button" className="link-btn" onClick={report}>이 정보가 실제와 다른가요?</button>
+            <span role="status" className="fsub">{noFeedback ? ' 의견 창을 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.' : ''}</span>
+          </div>
         </div>
       </aside>
     </div>
