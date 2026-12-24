@@ -52,6 +52,8 @@ test('객실 구성·요금표: 숙소와 야영장을 나누고, 표는 감싼 
   assert.match(text, /객실 구성·요금표/);
   assert.match(text, /요금표 기준/);
   assert.match(text, /성수기 기간은 수집 자료에 없/);
+  // 수량은 수집한 객실만 센다(#22 표본 검수: 20곳 중 4곳에서 등록 시설보다 적었다)
+  assert.match(text, /수량은 숲가자가 수집한 객실·사이트 기준이라 수련장·강의실 등 일부 시설이 빠졌을 수 있습니다/);
   assert.ok(html.indexOf('<h3>숙소</h3>') < html.indexOf('<h3>야영장</h3>'));
   assert.match(text, /4~6인 2실 42,000~49,000 60,000~70,000 60,000~70,000 60,000~70,000/);
   assert.match(text, /4~6인 1곳 - - - -/);

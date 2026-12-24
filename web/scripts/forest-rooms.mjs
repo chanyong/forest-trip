@@ -52,7 +52,7 @@ export function roomsSection(f) {
   const { kinds, byKind } = forestFacts(f);
   if (!kinds.length) return '';
   return `<h2>객실 구성·요금표</h2>
-<p class="fsub">요금표 기준 1박 요금(원)입니다. 성수기 기간은 수집 자료에 없어 숲나들e에서 확인하세요.</p>
+<p class="fsub">요금표 기준 1박 요금(원)입니다. 성수기 기간은 수집 자료에 없어 숲나들e에서 확인하세요. 수량은 숲가자가 수집한 객실·사이트 기준이라 수련장·강의실 등 일부 시설이 빠졌을 수 있습니다.</p>
 ${kinds.map((k) => `<h3>${KIND_NAME[k]}</h3>\n${typeTable(k, byKind[k].classes)}\n${priceTable(k, byKind[k].gs)}`).join('\n')}`;
 }
 
