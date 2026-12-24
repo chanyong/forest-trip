@@ -2,6 +2,7 @@
 // 주는 KST 기준 ISO 주(월요일 시작). 리포트는 이 파일만으로 만든다(순위는 web/src/lib/rank.mjs).
 //
 // { week, monday, generatedAt, start(조회 시작일), days(조회 일수),
+//   requests: [성공, 실패],     // 그 회차의 수집 요청 수(수집기가 넘길 때만)
 //   weekends: { this: [체크인 날짜], next: [체크인 날짜] },
 //   changes: { total, since },   // 센 새 빈자리 건수와 가장 이른 시각. changes.json 이 2,000건에서 잘리므로 72시간보다 짧을 수 있다
 //   forests: [{ id, name, type, sido, sidoName, sigungu,
@@ -16,6 +17,7 @@ import path from 'node:path';
 import { weekendMask } from './stats.mjs';
 
 const KINDS = ['01', '02'];
+export const MAX_FAIL_RATIO = 0.05; // 요청 실패가 이보다 많은 회차는 그 주 값으로 굳히지 않는다
 const DAY = 864e5;
 const ymdMs = (ymd) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
 const isoOf = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -50,7 +52,7 @@ function priceOf(goods) {
 }
 
 /** @param {object} status status.json 꼴  @param {object[]} changes changes.json 의 items */
-export function buildWeekly(status, changes) {
+export function buildWeekly(status, changes, req) {
   const [thisWe, nextWe] = weekendIndexes(status);
   const dateOf = (i) => isoOf(ymdMs(status.start) + i * DAY);
   const fresh = new Map();
@@ -74,6 +76,7 @@ export function buildWeekly(status, changes) {
     generatedAt: status.generatedAt,
     start: dateOf(0),
     days: status.days,
+    ...(req ? { requests: [req.ok, req.fail] } : {}),
     weekends: { this: thisWe.map(dateOf), next: nextWe.map(dateOf) },
     changes: { total: changes.length, since: changes.reduce((m, c) => (!m || c.at < m ? c.at : m), null) },
     forests,
@@ -81,8 +84,8 @@ export function buildWeekly(status, changes) {
 }
 
 /** 이번 주 파일이 없을 때만 쓴다. 만들었으면 주 키, 이미 있으면 null. */
-export async function writeWeekly(dir, status, changes) {
-  const snapshot = buildWeekly(status, changes);
+export async function writeWeekly(dir, status, changes, req) {
+  const snapshot = buildWeekly(status, changes, req);
   await fs.mkdir(dir, { recursive: true });
   try {
     await fs.writeFile(path.join(dir, `${snapshot.week}.json`), JSON.stringify(snapshot), { flag: 'wx' });
@@ -93,10 +96,14 @@ export async function writeWeekly(dir, status, changes) {
   return snapshot.week;
 }
 
-/** 수집기용: 실패해도 던지지 않는다(수집은 계속). */
-export async function recordWeekly(dir, status, changes) {
+/** 수집기용: 실패해도 던지지 않는다(수집은 계속). 요청 실패가 많은 회차는 건너뛰고 다음 수집에 맡긴다. */
+export async function recordWeekly(dir, status, changes, req) {
   try {
-    return await writeWeekly(dir, status, changes);
+    if (req && req.fail / (req.ok + req.fail) > MAX_FAIL_RATIO) {
+      console.error(`주간 스냅샷 건너뜀: 요청 실패 ${req.fail}/${req.ok + req.fail}`);
+      return null;
+    }
+    return await writeWeekly(dir, status, changes, req);
   } catch (e) {
     console.error('주간 스냅샷 실패(수집은 계속)', e.message);
     return null;

@@ -222,7 +222,7 @@ async function main() {
   await fs.writeFile(path.join(OUT_DIR, 'meta.json'), JSON.stringify(meta, null, 1));
   try { await writeHistory(HISTORY_DIR, status); } catch (e) { console.error('추이 기록 실패(수집은 계속)', e.message); }
   // 휴양림 수를 제한한 시험 실행은 그 주 스냅샷을 굳히지 않는다
-  if (!LIMIT_FORESTS) await recordWeekly(WEEKLY_DIR, status, items);
+  if (!LIMIT_FORESTS) await recordWeekly(WEEKLY_DIR, status, items, { ok, fail });
   console.log(`완료 ${meta.durationSec}s · 성공 ${ok} 실패 ${fail} · 객실 ${goods.size} · 예약가능 ${totals.available}칸 · 새로 열림 ${newItems.length}`);
   if (unknownCodes.size) console.log('미확인 상태코드', meta.unknownCodes);
 }

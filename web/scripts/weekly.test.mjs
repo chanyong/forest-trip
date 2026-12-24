@@ -96,9 +96,22 @@ test('기록이 실패해도 recordWeekly 는 던지지 않는다', async (t) =>
   assert.match(errors[0], /주간 스냅샷 실패\(수집은 계속\)/);
 });
 
+test('요청 실패가 많은 회차는 그 주 스냅샷으로 굳히지 않는다', async (t) => {
+  const dir = tmp(t);
+  const errors = [];
+  t.mock.method(console, 'error', (...a) => errors.push(a.join(' ')));
+  // 실패 6% → 쓰지 않고 다음 수집에 맡긴다
+  assert.equal(await recordWeekly(dir, status, [], { ok: 94, fail: 6 }), null);
+  assert.deepEqual(readdirSync(dir), []);
+  assert.match(errors[0], /요청 실패 6\/100/);
+  // 실패 5% 이하 → 쓰고, 요청 수를 파일에 남긴다
+  const week = await recordWeekly(dir, status, [], { ok: 95, fail: 5 });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(dir, `${week}.json`), 'utf8')).requests, [95, 5]);
+});
+
 test('수집기가 호출하고 워크플로가 커밋한다', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   // 휴양림 수를 제한한 시험 실행은 그 주 스냅샷을 굳히지 않는다
-  assert.match(read('../../collector/crawl.mjs'), /if \(!LIMIT_FORESTS\) await recordWeekly\(WEEKLY_DIR, status, items\);/);
+  assert.match(read('../../collector/crawl.mjs'), /if \(!LIMIT_FORESTS\) await recordWeekly\(WEEKLY_DIR, status, items, \{ ok, fail \}\);/);
   assert.match(read('../../.github/workflows/crawl.yml'), /\[ -d data\/weekly \] && git add data\/weekly \|\| true/);
 });
