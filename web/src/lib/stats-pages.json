@@ -1,0 +1,4 @@
+{
+  "_": "통계 페이지(/weekly/ · /rank/ · /stats/) 전체 켜기·끄기. false 로 두면 페이지 생성, sitemap·llms.txt 줄, 내부 링크가 함께 빠진다 (이슈 #61)",
+  "enabled": true
+}
