@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MIN_SAMPLE } from '../src/lib/rank.mjs';
+import { rank, MIN_SAMPLE } from '../src/lib/rank.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -72,17 +72,27 @@ export function forestCell(f, hasPage) {
 }
 
 /**
+ * 숙소 주말 예약률 집계에서 뺀 곳의 내역. 전체 − 집계 = short + noData
+ * short: 받는 칸이 기준 미만(0칸 포함), noData: 숙소 예약 자료가 없는 곳(야영장만 있거나 객실 자료 없음)
+ */
+export function weekendLeftOut(snapshot, sido) {
+  const total = snapshot.forests.filter((f) => !sido || f.sido === sido).length;
+  const { items, excluded } = rank(snapshot, { metric: 'weekend', kind: '01', sido });
+  return { total: total - items.length, short: excluded, noData: total - items.length - excluded };
+}
+
+/**
  * 통계 페이지 공통 안내문. 숫자를 뺀 문장은 페이지마다 같다.
  * @param {object} o
  * @param {string} o.asOf       기준 시각(화면에 쓸 글)
- * @param {number} o.excluded   집계 기준에 못 미쳐 뺀 숙소 수
+ * @param {{total:number,short:number,noData:number}} o.leftOut  weekendLeftOut() 결과
  */
-export function statsNotice({ asOf, excluded }) {
+export function statsNotice({ asOf, leftOut }) {
   return `<section class="stats-notice">
 <h2>읽기 전에: 산식과 한계</h2>
 <ul>
 <li><b>예약률 산식</b>: (대기 + 예약완료) ÷ (예약가능 + 대기 + 예약완료). 객실·야영 자리의 체크인 날짜 칸 기준이며 휴무·공사·추첨·아직 열리지 않은 칸은 뺍니다. 주말은 다음 날이 토·일·공휴일인 숙박입니다.</li>
-<li><b>집계 기준</b>: 받는 칸이 ${MIN_SAMPLE}개 이상인 곳만 예약률 순위에 넣습니다. 주말 예약률에서 이 기준에 못 미쳐 뺀 곳: 숙소 ${num(excluded)}곳.</li>
+<li><b>집계 기준</b>: 받는 칸이 ${MIN_SAMPLE}개 이상인 곳만 예약률 순위에 넣습니다. 숙소 주말 예약률에서 뺀 곳: 휴양림 ${num(leftOut.total)}곳(주말 받는 칸 ${MIN_SAMPLE}개 미만 ${num(leftOut.short)}곳, 숙소 예약 자료 없음 ${num(leftOut.noData)}곳).</li>
 <li><b>시점</b>: ${esc(asOf)}에 조회되는 앞으로 날짜의 예약 현황이며 지난 기간의 실적이 아닙니다.</li>
 <li><b>한계</b>: 객실이 적은 곳은 몇 칸에도 값이 크게 바뀌고, 객실이 적거나 예약이 일찍 열리는 곳은 높게 나옵니다. 값의 원인은 설명하지 않습니다.</li>
 <li><b>출처</b>: 숲나들e 월별 예약현황을 숲가자가 집계했습니다. 숲가자는 비공식 참고용 서비스이며, 예약은 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e</a>에서 합니다.</li>

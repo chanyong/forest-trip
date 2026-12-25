@@ -73,6 +73,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
           </select>
         </label>
       </div>
+      <div className="ftable-wrap">
       <table className="ftable">
         <thead>
           <tr>
@@ -155,6 +156,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
           })}
         </tbody>
       </table>
+      </div>
       <div className="grid-tools">
         {rows.length > limit && <button className="btn" onClick={() => setLimit((l) => l + PAGE)}>더 보기 ({rows.length - limit}곳)</button>}
         <span className="sp" />

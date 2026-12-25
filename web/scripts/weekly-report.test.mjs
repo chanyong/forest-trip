@@ -77,7 +77,7 @@ test('표의 순위와 값은 rank() 결과와 같다', () => {
   assert.deepEqual(rows(section(body, 'region')), REGIONS.flatMap((g) => expected(snap, { metric: 'weekend', kind: '01', sido: g.code }, pct, 3)));
   assert.match(textOf(section(body, 'open')), /남은 자리/);
   assert.match(textOf(section(body, 'price')), /비수기 주말 1박/);
-  assert.match(body, /뺀 곳: 숙소 1곳/);
+  assert.match(body, /뺀 곳: 휴양림 1곳\(주말 받는 칸 100개 미만 1곳, 숙소 예약 자료 없음 0곳\)/);
 });
 
 test('100% 가 여럿이면 곳 수로 묶어 먼저 보여 준다', () => {

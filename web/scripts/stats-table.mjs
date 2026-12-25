@@ -2,7 +2,7 @@
 // 휴양림 전체를 한 표로 그린다. 정렬·거르기는 public/stats.js 가 tr 의 data-* 로 한다.
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o), rating(별점·리뷰 수 열 켜짐) }
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, forestCell, statsNotice, hasRating, REBUILD } from './stats-pages.mjs';
+import { esc, num, kst, forestCell, statsNotice, weekendLeftOut, hasRating, REBUILD } from './stats-pages.mjs';
 import { TYPES, DEFAULT_STATE, sortRows } from '../public/stats.js';
 
 const DAY = 864e5;
@@ -104,6 +104,10 @@ export function buildStatsTable(snap, weekly, ctx) {
   const range = `${snap.start} ~ ${new Date(Date.parse(snap.start) + (snap.days - 1) * DAY).toISOString().slice(0, 10)}`;
   const n = num(snap.forests.length);
   const h1 = `전국 자연휴양림 ${n}곳 비교표`;
+  // '이번 주말 예약가능' 열의 산식과 기준 시점(이슈 #79). 값은 collector/weekly.mjs 의 open[0]
+  const openNote = snap.weekends.this.length
+    ? `\n<p class="note stats-open-note"><b>이번 주말 예약가능</b>은 비율이 아니라 건수입니다. ${snap.weekends.this.map(md).join('·')} 체크인 1박이 '예약가능'인 객실(야영장은 자리)을 날짜마다 1건으로 더합니다(나누는 값 없음, 대기는 세지 않음). 기준 시점은 ${asOf}에 수집한 자료입니다. 주간 리포트는 그 주에 한 번 남긴 수집 자료를 써서 이 표와 값이 다를 수 있습니다.</p>`
+    : '';
 
   const body = `<p class="crumb"><a href="/">홈</a> › 휴양림 비교표</p>
 <h1>${h1}</h1>
@@ -125,12 +129,12 @@ export function buildStatsTable(snap, weekly, ctx) {
 <tbody>
 ${sorted.map(tr).join('\n')}
 </tbody></table></div>
-</div>
+</div>${openNote}
 <div class="actions">
   <button type="button" class="btn alert" data-alert="${ctx.alertAttr({ label: '전국 휴양림 주말 빈자리', filters: [{ key: 'weekend', op: 'eq', value: true }] })}">🔔 빈자리 알림 받기</button>
   <a class="btn" href="/forest/">휴양림 전체 목록</a>
 </div>
-${statsNotice({ asOf, excluded: rank(snap, { metric: 'weekend', kind: '01' }).excluded })}
+${statsNotice({ asOf, leftOut: weekendLeftOut(snap) })}
 <script type="module" src="/stats.js"></script>`;
 
   return {
