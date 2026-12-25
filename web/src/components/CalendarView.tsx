@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
+import { heatAlpha } from '../lib/heat.mjs';
 import { addDaysISO, diffISO, dow, DOW, fmtDate, holidayName, isoOf, type Filters, type ForestResult, type Goods, type Status } from '../lib/data';
 
 interface Props {
@@ -64,7 +65,7 @@ export function CalendarView({ results, status, filters, onOpen }: Props) {
                   const hol = holidayName(iso);
                   const wd = dow(iso);
                   const cls = `cal-day${wd === 0 || hol ? ' sun' : wd === 6 ? ' sat' : ''}${!inRange ? ' na' : ''}${sel === i ? ' sel' : ''}`;
-                  const alpha = v ? 0.06 + 0.26 * (v.forests / maxForests) : 0;
+                  const alpha = v ? heatAlpha(v.forests, maxForests) : 0;
                   return (
                     <button key={iso} className={cls} disabled={!inRange}
                       style={v ? { background: `color-mix(in srgb, var(--open) ${Math.round(alpha * 100)}%, var(--surface))` } : undefined}

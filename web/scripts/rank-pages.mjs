@@ -2,7 +2,7 @@
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o) }
 import fs from 'node:fs';
 import { rank, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, hasRating, REBUILD, REBUILD_LINE } from './stats-pages.mjs';
+import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, REBUILD, REBUILD_LINE } from './stats-pages.mjs';
 
 const MIN_REGION = 5; // 지역 페이지를 만드는 최소 곳 수
 export const MIN_CAMP = 10; // 야영장 표를 덧붙이는 최소 곳 수
@@ -71,7 +71,6 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
   const name = (r) => forestCell(r, ctx.hasPage);
   // 비교표(/stats/)로 가는 링크는 전국 쪽에만
   const statsLink = ctx.statsPath ? `<p class="note"><a href="${ctx.statsPath}">전체 비교표 보기</a></p>` : '';
-  const excluded = (sido) => rank(snapshot, { metric: 'weekend', kind: '01', sido }).excluded;
 
   // 만들 수 있는 페이지를 먼저 정한다. 링크는 여기 있는 것만 가리킨다
   const nations = []; // { topic, items }
@@ -151,7 +150,7 @@ ${chips('주제', topicNav, urlPath)}
 <p class="note"><a href="${vacancy}">${region ? esc(region.name) : '이번 주말 전국'} 휴양림 빈자리 보기</a></p>
 ${region ? '' : statsLink}
 ${weeklyHtml}
-${statsNotice({ asOf, excluded: excluded(region?.code) })}
+${statsNotice({ asOf, leftOut: weekendLeftOut(snapshot, region?.code) })}
 <div class="actions">
   <button type="button" class="btn alert" data-alert="${ctx.alertAttr({ label, filters })}">🔔 빈자리 알림 받기</button>
 </div>`,

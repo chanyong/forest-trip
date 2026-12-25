@@ -161,6 +161,10 @@ a { color: var(--brand); }
 .seg button { border: 0; background: transparent; height: 36px; padding: 0 12px; }
 .seg button[aria-pressed='true'] { background: var(--brand); color: var(--surface); }
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+/* 폰 가로(852×393)에서는 고정 막대가 화면의 절반을 넘게 가려 '빠른 보기' 같은 버튼이 밑에 깔린다(이슈 #79) */
+@media (max-height: 500px) {
+  .filters { position: static; backdrop-filter: none; background: transparent; }
+}
 @media (max-width: 640px) {
   .field input[type='date'] { width: 118px; }
   .field input[type='search'] { width: 120px; }
@@ -203,6 +207,9 @@ a { color: var(--brand); }
 .badge.t-사립 { background: var(--wait-soft); color: var(--wait); }
 
 /* table view */
+/* 표가 화면보다 넓으면(폰 가로·태블릿) 페이지가 아니라 이 영역 안에서 가로로 넘긴다(이슈 #79) */
+/* position: 표 안의 .sr-only(absolute)가 이 영역 밖으로 새지 않게 */
+.ftable-wrap { position: relative; overflow-x: auto; }
 .ftable { width: 100%; border-collapse: collapse; }
 .ftable th { text-align: left; font-size: 12px; color: var(--ink-3); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .ftable th button { border: 0; background: none; padding: 0; font-weight: 600; color: inherit; }
@@ -261,7 +268,7 @@ a.fname { text-decoration: none; }
 .cal-day .dn { font-size: 13px; font-weight: 600; }
 .cal-day .hn { font-size: 10px; color: var(--sun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-day .cv { font-size: 12px; font-weight: 700; color: var(--ink); }
-.cal-day .cv small { font-weight: 400; color: var(--ink-3); }
+.cal-day .cv small { font-weight: 400; color: var(--ink-2); }
 .daylist { border-top: 1px solid var(--line); padding: 14px 16px; }
 .daylist h3 { margin: 0 0 10px; font-size: 16px; }
 .daylist .row { display: flex; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); flex-wrap: wrap; align-items: baseline; }

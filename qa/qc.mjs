@@ -3,6 +3,7 @@ import { chromium, webkit, firefox } from 'playwright-core';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkLink, foresttripFormatError, isForesttrip } from './links.mjs';
+import { pageHScroll } from './overflow.mjs';
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const OUT = fileURLToPath(new URL('./out/', import.meta.url)); fs.mkdirSync(OUT, { recursive: true });
@@ -60,14 +61,15 @@ async function pageChecks(p, eng, vpName, opt) {
     await p.waitForTimeout(v === 'map' ? 2000 : 500);
     p.off('pageerror', onErr); p.off('console', onCon);
     for (const e of errs) if (!/maplibre|webgl|Failed to load resource.*tiles/i.test(e)) log('Major', '기능', where, `콘솔 오류: ${e.slice(0, 160)}`);
+    const hscroll = await p.evaluate(pageHScroll);
     const r = await p.evaluate((touch) => {
       const out = {};
-      out.hscroll = document.documentElement.scrollWidth - innerWidth;
+      const width = document.documentElement.clientWidth;
       // 화면 밖으로 넘치는 요소(가로 스크롤 영역 안은 제외)
       const inScroller = (el) => { for (let e = el.parentElement; e; e = e.parentElement) { const s = getComputedStyle(e); if (/(auto|scroll)/.test(s.overflowX)) return true; } return false; };
       out.overflow = [...document.querySelectorAll('main *')].filter((el) => {
         const b = el.getBoundingClientRect();
-        return b.width > 0 && b.right > innerWidth + 1 && !inScroller(el);
+        return b.width > 0 && b.right > width + 1 && !inScroller(el);
       }).slice(0, 5).map((el) => el.className || el.tagName);
       if (touch) {
         out.small = [...document.querySelectorAll('button, a, select, input, [role=button], label.dd-opt')].filter((el) => {
@@ -81,7 +83,7 @@ async function pageChecks(p, eng, vpName, opt) {
       out.hdrTop = hdr ? hdr.getBoundingClientRect().top : 0;
       return out;
     }, touch);
-    if (r.hscroll > 0) log('Major', '반응형', where, `가로 스크롤 ${r.hscroll}px`);
+    if (hscroll > 0) log('Major', '반응형', where, `가로 스크롤 ${hscroll}px`);
     if (r.overflow.length) log('Minor', '반응형', where, `화면 밖 요소: ${r.overflow.join(', ')}`);
     if (r.small?.length) log('Minor', '터치', where, `44px 미만 터치 영역 ${r.small.length}개: ${[...new Set(r.small)].slice(0, 6).join(' ')}`);
     await p.screenshot({ path: `${OUT}${eng}_${vpName.replace(/[^\w가-힣]+/g, '_')}_${v}.png` });
@@ -262,7 +264,7 @@ async function interactionChecks(b) {
       await q.goto(`${BASE}/?sidos=1`, { waitUntil: 'networkidle' });
       await q.locator('.ftable .preview').first().click();
       await q.waitForSelector('.drawer');
-      const close = await q.evaluate(() => { const b = document.querySelector('.drawer [aria-label=닫기]').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth; });
+      const close = await q.evaluate(() => { const b = document.querySelector('.drawer [aria-label=닫기]').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.right <= document.documentElement.clientWidth; });
       if (!close) log('Major', '모바일', `chromium/${name}`, '상세 팝업 닫기 버튼이 화면 밖');
       await q.screenshot({ path: `${OUT}drawer_${name.replace(/[^\w가-힣]+/g, '_')}.png` });
     } catch (e) { log('Critical', '모바일', `chromium/${name}`, `상세 팝업 점검 실패: ${e.message.slice(0, 200)}`); }
