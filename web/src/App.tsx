@@ -1,10 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   alternatives, compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, freshIndex, isoOf,
   type Change, type Filters, type Forest, type Meta, type Status, type View,
 } from './lib/data';
 import { alertFromFilters, narrowOptions, openAlerts } from './lib/alerts';
 import { useFavs } from './lib/favs';
+import { FavStrip } from './components/FavStrip';
+import { InstallBanner } from './components/InstallBanner';
 import { FilterBar } from './components/FilterBar';
 import { Summary } from './components/Summary';
 import { StayAd } from './components/StayAd';
@@ -238,6 +240,18 @@ export default function App() {
   const altChips = alts.map((a) => (
     <button key={a.key} className="chip" title={a.hint} onClick={() => applyQuick(a.patch)}>{a.label}</button>
   ));
+  // 별을 누르면 맨 위 '내 휴양림 빈자리'의 높이가 바뀐다. 아래를 보고 있었다면 누른 자리가 밀리지 않게 한다
+  const keepAt = useRef<number | null>(null);
+  const toggleInPlace = (id: string) => {
+    keepAt.current = scrollY > 0 ? tabsRef.current?.getBoundingClientRect().top ?? null : null;
+    toggleFav(id);
+  };
+  useLayoutEffect(() => {
+    if (keepAt.current == null || !tabsRef.current) return;
+    const moved = tabsRef.current.getBoundingClientRect().top - keepAt.current;
+    keepAt.current = null;
+    if (moved) scrollBy({ top: moved, behavior: 'instant' });
+  }, [favs]);
   const fewRows = alts.length > 0 && withHits.length > 0; // 빈 화면은 칩을 안내 상자 안에 둔다
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -301,6 +315,8 @@ export default function App() {
         )}
         {status && filters && base && (
           <>
+            <FavStrip status={status} favs={favs} weekend={weekendRange(base.from, base.to, 0)} onOpen={openForest} />
+            <InstallBanner />
             <Summary status={status} changes={changes} meta={meta} onOpen={openForest}
               weekend={weekendRange(base.from, base.to, 0)}
               onWeekend={() => applyQuick({ ...weekendRange(base.from, base.to, 0), weekend: true })} />
@@ -383,7 +399,7 @@ export default function App() {
                 <StayAd />
               </div>
             ) : <>
-            {filters.view === 'table' && <TableView results={results} status={status} filters={filters} set={set} onOpen={openForest} favs={favs} toggleFav={toggleFav} fresh={fresh} onAlert={(fo) => askAlert('row', fo)} />}
+            {filters.view === 'table' && <TableView results={results} status={status} filters={filters} set={set} onOpen={openForest} favs={favs} toggleFav={toggleInPlace} fresh={fresh} onAlert={(fo) => askAlert('row', fo)} />}
             {filters.view === 'map' && (
               <Suspense fallback={<div className="panel loading">지도를 불러오는 중…</div>}>
                 <MapView results={results} status={status} filters={filters} origin={origin} onOpen={openForest} locate={locate} />
@@ -408,7 +424,7 @@ export default function App() {
             공휴일은 주말 판단에만 쓰이며 연 1회 갱신합니다.
           </p>
           <p>
-            <b>개인정보 처리 안내</b> · 회원가입·로그인이 없습니다. 테마와 내 휴양림(즐겨찾기)은 이 브라우저에만 저장되고, '내 위치'는 브라우저 안에서 거리 계산에만 씁니다.
+            <b>개인정보 처리 안내</b> · 회원가입·로그인이 없습니다. 테마·내 휴양림(즐겨찾기)·홈 화면 안내를 닫았는지는 이 브라우저에만 저장되고, '내 위치'는 브라우저 안에서 거리 계산에만 씁니다.
             방문 통계(Google Analytics 쿠키)와 빈자리 알림 신청 때 받는 이메일 등 자세한 내용은 <a href="/privacy">개인정보처리방침</a>을 보세요.
           </p>
           <p>

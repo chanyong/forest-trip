@@ -34,7 +34,7 @@ import { buildStatsPage } from './stats-table.mjs';
 import { buildWeekly } from '../../collector/weekly.mjs';
 import { trimPast } from '../src/lib/past.mjs';
 import { reserveUrl } from '../src/lib/reserve.mjs';
-import { homepageButton } from './forest-actions.mjs';
+import { homepageButton, favButton, FAV_NOTE, FAV_JS } from './forest-actions.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // SUPGAJA_* 는 테스트가 임시 폴더·설정으로 빌드할 때만 쓴다
@@ -418,10 +418,13 @@ ${stampLine}
 ${forestRank(f.id)}
 <div class="actions">
   <a class="btn primary" href="/?forest=${encodeURIComponent(f.id)}">객실별 날짜 자세히 보기</a>
+  ${favButton(f.id, esc)}
   <button type="button" class="btn alert" data-alert="${alertAttr({ label: `${f.name} 빈자리`, filters: [{ key: 'forestId', op: 'eq', value: f.id }] })}">🔔 빈자리 알림 받기</button>
   <a class="btn" href="${esc(reserveUrl(f.url))}" target="_blank" rel="noopener" data-ga-item="${esc(f.name)}">숲나들e에서 예약 ↗</a>
   ${homepageButton(f.url, esc)}
 </div>
+${FAV_NOTE}
+${FAV_JS}
 ${trendSection(HISTORY, f.id, kinds, kindName)}
 ${rulesSection(f, pol)}
 ${recent.length ? `<h2>최근 새로 빈 자리 <span class="fsub">(최근 72시간 안에 예약완료·대기에서 예약가능으로 바뀐 자리, 지금도 비어 있음)</span></h2>
