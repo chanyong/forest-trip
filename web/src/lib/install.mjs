@@ -34,7 +34,7 @@ export const isInApp = (ua) => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\
 
 // 'prompt': 브라우저 설치 창을 여는 버튼, 'ios': 공유 메뉴 글 안내, null: 아무것도 안 띄움
 export function bannerKind(state, env) {
-  if (!eligible(state, env)) return null;
+  if (!eligible(state, env) || env.inApp) return null;
   if (env.hasPrompt) return 'prompt';
-  return env.ios && !env.inApp ? 'ios' : null;
+  return env.ios ? 'ios' : null;
 }

@@ -42,3 +42,9 @@ test('저장할 수 없거나 저장 값이 깨진 환경', () => {
   const local = storage(new Map([['a2hs', '{깨짐']]));
   assert.deepEqual(recordVisit(local, storage()), { visits: 1, dismissed: false });
 });
+
+test('카카오톡·네이버 앱 안에서는 설치 신호가 와도 안내하지 않는다', () => {
+  for (const ua of ['... Mobile Safari/537.36 KAKAOTALK 11.0', '... Mobile Safari/537.36 NAVER(inapp; search; 1000; 12.0.0)']) {
+    assert.equal(bannerKind({ visits: 2, dismissed: false }, { ...mobile, hasPrompt: true, inApp: isInApp(ua) }), null, ua);
+  }
+});
