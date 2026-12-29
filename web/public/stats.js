@@ -6,7 +6,27 @@ const KINDS = { lodging: '01', camp: '02' };
 const BY_KIND = ['weekday', 'weekend', 'change', 'price', 'open']; // 숙소·야영장 값이 따로 있는 열
 const TEXT = { name: (r) => r.name, region: (r) => r.area, type: (r) => TYPES[r.type] };
 
-export const DEFAULT_STATE = { sort: 'weekend', dir: 'desc', region: '', type: '', kind: 'lodging', q: '' };
+export const DEFAULT_STATE = { sort: 'weekend', dir: 'desc', region: '', type: '', kind: 'lodging', q: '', only: '' };
+
+// 자주 쓰는 고르기 단추. only 는 줄 거르기(open 이번 주말 자리 있음, down 지난주보다 예약률이 내린 곳)로 둘을 함께 켤 수 있고
+// 'open,down' 꼴로 담는다. 순서를 바꾸는 단추(cheap, star)는 하나만 켜지며 거르기는 그대로 둔다
+const ONLY = { open: (r, k) => Number(r[`open-${k}`]) > 0, down: (r, k) => Number(r[`change-${k}`]) < 0 };
+const SORT_PRESETS = { cheap: { sort: 'price', dir: 'asc' }, star: { sort: 'rating', dir: 'desc' } };
+const onlyList = (only) => Object.keys(ONLY).filter((n) => (only ?? '').split(',').includes(n)); // 늘 같은 순서
+
+export const isPreset = (state, name) => (name in ONLY
+  ? onlyList(state.only).includes(name)
+  : state.sort === SORT_PRESETS[name].sort && state.dir === SORT_PRESETS[name].dir);
+
+/** 단추를 누르면 그 고르기를 켜고, 켜져 있으면 끈다(다른 종류의 고르기는 그대로) */
+export function applyPreset(state, name) {
+  const on = isPreset(state, name);
+  if (name in ONLY) {
+    const list = onlyList(state.only);
+    return { ...state, only: onlyList((on ? list.filter((n) => n !== name) : [...list, name]).join()).join() };
+  }
+  return { ...state, ...(on ? { sort: DEFAULT_STATE.sort, dir: DEFAULT_STATE.dir } : SORT_PRESETS[name]) };
+}
 
 const defaultDir = (sort) => (TEXT[sort] || sort === 'price' ? 'asc' : 'desc');
 
@@ -24,6 +44,7 @@ export function parseQuery(search, { sorts, regions }) {
   if (Object.hasOwn(TYPES, p.get('type') ?? '')) state.type = p.get('type');
   if (p.get('kind') === 'camp') state.kind = 'camp';
   state.q = p.get('q') ?? '';
+  state.only = onlyList(p.get('only')).join();
   return state;
 }
 
@@ -33,6 +54,7 @@ export function toQuery(state) {
   for (const key of ['region', 'type']) if (state[key]) p.set(key, state[key]);
   if (state.kind !== DEFAULT_STATE.kind) p.set('kind', state.kind);
   if (state.q) p.set('q', state.q);
+  if (state.only) p.set('only', state.only);
   return p.size ? `?${p}` : '';
 }
 
@@ -56,8 +78,8 @@ export function sortRows(rows, { sort, dir, kind }) {
 }
 
 const squash = (s) => s.replace(/\s+/g, '').toLowerCase();
-export const matches = (row, { region, type, q }) =>
-  (!region || row.region === region) && (!type || row.type === type) && squash(row.name).includes(squash(q));
+export const matches = (row, { region, type, q, only, kind }) =>
+  onlyList(only).every((n) => ONLY[n](row, KINDS[kind])) && (!region || row.region === region) && (!type || row.type === type) && squash(row.name).includes(squash(q));
 
 function init(root) {
   const ctl = root.querySelector('.stats-ctl');
@@ -65,6 +87,7 @@ function init(root) {
   const heads = [...root.querySelectorAll('thead th[data-col]')];
   const count = root.querySelector('.stats-count');
   const empty = root.querySelector('.stats-empty');
+  const presets = [...root.querySelectorAll('[data-preset]')];
   const fields = Object.fromEntries(['region', 'type', 'kind', 'q'].map((n) => [n, ctl.querySelector(`[name="${n}"]`)]));
   const rows = [...body.rows].map((tr) => Object.assign(Object.fromEntries([...tr.attributes].map((a) => [a.name.slice(5), a.value])), { tr }));
 
@@ -84,6 +107,7 @@ function init(root) {
       if (th.dataset.col === state.sort) th.setAttribute('aria-sort', state.dir === 'asc' ? 'ascending' : 'descending');
       else th.removeAttribute('aria-sort');
     }
+    for (const b of presets) b.setAttribute('aria-pressed', String(isPreset(state, b.dataset.preset)));
     count.textContent = `${rows.length}곳 중 ${shown}곳`;
     empty.hidden = shown > 0;
   }
@@ -101,13 +125,14 @@ function init(root) {
     button.addEventListener('click', () => update(nextSort(state, th.dataset.col)));
     th.append(button);
   }
+  for (const b of presets) b.addEventListener('click', () => update(applyPreset(state, b.dataset.preset)));
   for (const [name, el] of Object.entries(fields)) {
     el.value = state[name];
     el.addEventListener('input', () => update({ ...state, [name]: el.value }));
   }
   empty.querySelector('button').addEventListener('click', () => {
     for (const name of ['region', 'type', 'q']) fields[name].value = '';
-    update({ ...state, region: '', type: '', q: '' });
+    update({ ...state, region: '', type: '', q: '', only: '' });
     fields.q.focus();
   });
   ctl.hidden = false;

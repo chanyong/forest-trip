@@ -2,7 +2,7 @@
 // 휴양림 전체를 한 표로 그린다. 정렬·거르기는 public/stats.js 가 tr 의 data-* 로 한다.
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o), rating(별점·리뷰 수 열 켜짐) }
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, forestCell, statsNotice, weekendLeftOut, hasRating, REBUILD } from './stats-pages.mjs';
+import { esc, num, kst, forestCell, statsNotice, weekendLeftOut, hasRating, bar, REBUILD } from './stats-pages.mjs';
 import { TYPES, DEFAULT_STATE, sortRows } from '../public/stats.js';
 
 const DAY = 864e5;
@@ -39,7 +39,7 @@ export function buildStatsTable(snap, weekly, ctx) {
   }
   const rate = (metric, cell) => (f, k) => {
     const v = rates[metric + k].get(f.id);
-    return v != null ? [v, `${v}%`] : [null, `표본 부족${sub(`받는 칸 ${num(f.kinds[k][cell][1])}개`)}`];
+    return v != null ? [v, `${v}%${bar(v)}`] : [null, `표본 부족${sub(`받는 칸 ${num(f.kinds[k][cell][1])}개`)}`];
   };
 
   // byKind 열의 get(f, k) 은 시설이 있을 때만 부른다. 반환은 [정렬값, 칸 HTML]
@@ -51,7 +51,7 @@ export function buildStatsTable(snap, weekly, ctx) {
       has: change.has,
       get: (f, k) => {
         const c = change.byKind[k].get(f.id);
-        return c ? [c.value, `${c.value > 0 ? '+' : ''}${c.value}%p${sub(`${c.from}% → ${c.to}%`)}`] : [null, '표본 부족'];
+        return c ? [c.value, `<span class="${c.value > 0 ? 'delta-up' : c.value < 0 ? 'delta-down' : 'delta-same'}">${c.value > 0 ? '+' : ''}${c.value}%p</span>${sub(`${c.from}% → ${c.to}%`)}`] : [null, '표본 부족'];
       },
     },
     {
@@ -99,6 +99,14 @@ export function buildStatsTable(snap, weekly, ctx) {
   const th = (key, head, cls = '') => `<th scope="col" data-col="${key}"${cls}${key === DEFAULT_STATE.sort ? ' aria-sort="descending"' : ''}>${head}</th>`;
   const options = (list) => `<option value="">전체</option>${list.map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('')}`;
 
+  // 자주 쓰는 고르기 단추. 그 열이 있을 때만 만든다(정렬·거르기 내용은 public/stats.js 의 PRESETS)
+  const presets = [
+    snap.weekends.this.length && ['open', '이번 주말 자리 있음'],
+    ['cheap', '주말 요금 낮은 순'],
+    change && ['down', '예약률이 내린 곳'],
+    rating && ['star', '별점 높은 순'],
+  ].filter(Boolean);
+
   const t = kst(snap.generatedAt);
   const asOf = `${t.year}년 ${t.month}월 ${t.day}일 ${t.time}(KST)`;
   const range = `${snap.start} ~ ${new Date(Date.parse(snap.start) + (snap.days - 1) * DAY).toISOString().slice(0, 10)}`;
@@ -112,11 +120,12 @@ export function buildStatsTable(snap, weekly, ctx) {
   const body = `<p class="crumb"><a href="/">홈</a> › 휴양림 비교표</p>
 <h1>${h1}</h1>
 <p class="lead">기준 시각 ${asOf} · 조회 기간 ${range} 체크인(1박)</p>
-<p>빈자리 찾기는 날짜 조건으로 찾는 화면이고, 이 표는 조건 없이 전체를 비교합니다. ${REBUILD}</p>${ctx.rankPath ? `\n<p class="note"><a href="${ctx.rankPath}">휴양림 순위 보기</a></p>` : ''}
+<p>빈자리 찾기는 날짜 조건으로 찾는 화면이고, 이 표는 조건 없이 전체를 비교합니다. ${REBUILD} <a href="#how">산식·한계와 말 풀이</a></p>
 <p class="note">예약률은 받는 칸이 ${MIN_SAMPLE}개 이상일 때만 숫자로 적습니다.${change ? ` 지난주 대비는 주간 리포트 기준(${md(change.monday)} 주와 그 전주)입니다.` : ''}${rating ? ` 네이버 별점·방문자 리뷰 수는 네이버 지도 방문자 리뷰 기준, ${esc(snap.naverAt)} 기준이며 별점은 방문자 리뷰 ${MIN_REVIEWS}건 이상인 곳만 적습니다.` : ''}</p>
 <style>${STYLE}</style>
 <div class="stats" data-kind="lodging">
 <div class="stats-ctl" hidden>
+<div class="presets" role="group" aria-label="자주 쓰는 고르기">${presets.map(([key, label]) => `<button type="button" class="btn" data-preset="${key}" aria-pressed="false">${label}</button>`).join('')}</div>
 <label>지역<select name="region">${options(ctx.regions.map((g) => [g.slug, g.name]))}</select></label>
 <label>운영<select name="type">${options(Object.entries(TYPES))}</select></label>
 <label>시설<select name="kind"><option value="lodging">숙소</option><option value="camp">야영장</option></select></label>
@@ -160,16 +169,22 @@ ${statsNotice({ asOf, leftOut: weekendLeftOut(snap) })}
 const STYLE = `
 .stats-ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .stats-ctl[hidden]{display:none}
+.stats-ctl .presets{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}
+.presets .btn{border-color:var(--brand);color:var(--brand);border-radius:999px}
+.presets .btn[aria-pressed="true"]{background:#1f5f3f;border-color:#1f5f3f;color:#fff}
 .stats-ctl label{display:flex;flex-direction:column;gap:2px;font-size:.8rem;color:var(--ink-2);flex:1 1 140px}
 .stats-ctl select,.stats-ctl input{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:1rem}
 .stats-count{margin:12px 0 6px}
 .stats-empty{margin:0 0 10px}
 .stats-wrap{overflow-x:auto;scroll-padding-left:10em}
-.stats table{overflow:visible;border-collapse:separate;border-spacing:0;font-size:.82rem;overflow-wrap:normal}
+.stats table{overflow:visible;font-variant-numeric:tabular-nums;border-collapse:separate;border-spacing:0;font-size:.82rem;overflow-wrap:normal}
 .stats th,.stats td{padding:7px 5px}
+.stats thead th{background:var(--brand-soft)}
+.stats td .bar{min-width:56px}
+@media (min-width:1200px){.stats table{font-size:.92rem}.stats th,.stats td{padding:8px 10px}}
 .stats td[data-col="region"],.stats td[data-col="type"]{white-space:nowrap}
 .stats thead th{vertical-align:bottom}
-.stats thead .fsub{display:block;font-weight:400;font-size:.72rem}
+.stats thead .fsub{display:block;color:var(--ink-2);font-weight:400;font-size:.72rem}
 .stats tr>:first-child{position:sticky;left:0;z-index:1;min-width:9.5em;border-right:1px solid var(--line);overflow-wrap:anywhere}
 .stats tbody th{background:var(--surface);font-size:inherit;color:inherit;font-weight:400;border-bottom:1px solid var(--line)}
 .stats tbody tr:last-child>*{border-bottom:0}

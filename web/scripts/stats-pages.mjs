@@ -48,20 +48,39 @@ export function topRows(items, { top = 10, max = 20 } = {}) {
   return { rows: within.slice(0, max), cut: Math.max(0, within.length - max) };
 }
 
+export function median(values) {
+  const xs = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(xs.length / 2);
+  return xs.length % 2 ? xs[mid] : Math.round(((xs[mid - 1] + xs[mid]) / 2) * 10) / 10;
+}
+
+/** 비율 막대. 숫자 옆에 두는 그림이라 글자가 없고 화면 읽기에서 뺀다. percent 는 0~100 */
+export const bar = (percent, tone = '') => `<span class="bar${tone ? ` ${tone}` : ''}" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, percent))}%"></i></span>`;
+
+/** 세 통계 화면을 오가는 메뉴. links: [{path,label}], current: 지금 주소 */
+export function statsMenu(links, current) {
+  if (!links.length) return '';
+  return `<nav class="stabs" aria-label="통계 화면">${links.map((l) => `<a href="${l.path}"${current.startsWith(l.path) ? ' aria-current="page"' : ''}>${esc(l.label)}</a>`).join('')}</nav>\n`;
+}
+
 /**
- * 순위 표(순위·휴양림·지역·값·집계한 칸 수). 동률은 rank() 가 준 같은 순위를 그대로 쓴다.
+ * 순위 표(순위·휴양림·지역·값·객실·날짜 수). 동률은 rank() 가 준 같은 순위를 그대로 쓴다.
  * @param {object} o
  * @param {object[]} o.rows   topRows().rows
  * @param {number} [o.cut]
  * @param {string} o.valueHead
  * @param {(r:object)=>string} o.value  값 칸 HTML
  * @param {(f:object)=>string} o.name   휴양림 칸 HTML(forestCell)
+ * @param {number} [o.fold]   처음에 보여 주는 줄 수. 나머지는 '더 보기' 안에 둔다(HTML 에는 모두 있다)
  */
-export function rankTable({ rows, cut = 0, valueHead, value, name, sampleHead = '집계한 칸 수' }) {
+export function rankTable({ rows, cut = 0, valueHead, value, name, sampleHead = '객실·날짜 수', fold = 5 }) {
   if (!rows.length) return '<p class="note">해당하는 곳이 없습니다.</p>';
-  return `<div style="overflow-x:auto;margin-top:8px"><table class="rank"><thead><tr><th>순위</th><th>휴양림</th><th>지역</th><th>${esc(valueHead)}</th><th>${esc(sampleHead)}</th></tr></thead><tbody>
-${rows.map((r) => `<tr data-id="${esc(r.id)}"><td>${r.rank}</td><td>${name(r)}</td><td class="reg">${esc(r.sidoName)}<br>${esc(r.sigungu)}</td><td class="val">${value(r)}</td><td>${num(r.sample)}</td></tr>`).join('\n')}
-</tbody></table></div>${cut ? `\n<p class="fsub">같은 순위 ${num(cut)}곳을 더 표에서 줄였습니다.</p>` : ''}`;
+  const head = `<thead><tr><th class="c-rank">순위</th><th class="c-name">휴양림</th><th class="c-reg">지역</th><th class="c-val">${esc(valueHead)}</th><th class="c-n">${esc(sampleHead)}</th></tr></thead>`;
+  const tr = (r) => `<tr data-id="${esc(r.id)}"><td>${r.rank}</td><td class="nm" data-rg="${esc(r.sidoName)} ${esc(r.sigungu)}">${name(r)}</td><td class="reg">${esc(r.sidoName)}<br>${esc(r.sigungu)}</td><td class="val">${value(r)}</td><td class="smp">${num(r.sample)}</td></tr>`;
+  const table = (list) => `<table class="rank stbl">${head}<tbody>\n${list.map(tr).join('\n')}\n</tbody></table>`;
+  const rest = rows.slice(fold);
+  const more = rest.length ? `\n<details class="more"><summary>나머지 ${num(rest.length)}곳 펼치기</summary>\n${table(rest)}\n</details>` : '';
+  return `${table(rows.slice(0, fold))}${more}${cut ? `\n<p class="fsub">같은 순위 ${num(cut)}곳을 더 표에서 줄였습니다.</p>` : ''}`;
 }
 
 /** 휴양림 칸: 이름(휴양림 페이지가 있는 곳만 링크)과 '빈자리 보기' */
@@ -89,13 +108,108 @@ export function weekendLeftOut(snapshot, sido) {
  */
 export function statsNotice({ asOf, leftOut }) {
   return `<section class="stats-notice">
-<h2>읽기 전에: 산식과 한계</h2>
-<ul>
-<li><b>예약률 산식</b>: (대기 + 예약완료) ÷ (예약가능 + 대기 + 예약완료). 객실·야영 자리의 체크인 날짜 칸 기준이며 휴무·공사·추첨·아직 열리지 않은 칸은 뺍니다. 주말은 다음 날이 토·일·공휴일인 숙박입니다.</li>
+<h2 id="how">읽기 전에: 산식과 한계</h2>
+<ul><li><b>예약률 산식</b>: (대기 + 예약완료) ÷ (예약가능 + 대기 + 예약완료). 객실·야영 자리의 체크인 날짜 칸 기준이며 휴무·공사·추첨·아직 열리지 않은 칸은 뺍니다. 주말은 다음 날이 토·일·공휴일인 숙박입니다.</li>
 <li><b>집계 기준</b>: 받는 칸이 ${MIN_SAMPLE}개 이상인 곳만 예약률 순위에 넣습니다. 숙소 주말 예약률에서 뺀 곳: 휴양림 ${num(leftOut.total)}곳(주말 받는 칸 ${MIN_SAMPLE}개 미만 ${num(leftOut.short)}곳, 숙소 예약 자료 없음 ${num(leftOut.noData)}곳).</li>
 <li><b>시점</b>: ${esc(asOf)}에 조회되는 앞으로 날짜의 예약 현황이며 지난 기간의 실적이 아닙니다.</li>
 <li><b>한계</b>: 객실이 적은 곳은 몇 칸에도 값이 크게 바뀌고, 객실이 적거나 예약이 일찍 열리는 곳은 높게 나옵니다. 값의 원인은 설명하지 않습니다.</li>
 <li><b>출처</b>: 숲나들e 월별 예약현황을 숲가자가 집계했습니다. 숲가자는 비공식 참고용 서비스이며, 예약은 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e</a>에서 합니다.</li>
 </ul>
+<details class="words"><summary>쉬운 말 풀이</summary>
+<dl>
+<dt>칸(객실·날짜 수)</dt><dd>객실(야영장은 자리) 하나의 하룻밤을 한 칸으로 셉니다. 객실 10개를 30일 동안 받으면 300칸입니다.</dd>
+<dt>가운데 값</dt><dd>휴양림을 값이 낮은 곳부터 늘어놓았을 때 한가운데에 있는 값입니다.</dd>
+<dt>%p</dt><dd>두 비율의 차이입니다. 50%가 55%가 되면 +5%p 입니다.</dd>
+</dl>
+</details>
 </section>`;
 }
+
+/** 통계 화면에만 더하는 모양. 색은 기존 변수만 쓴다 */
+export const STATS_CSS = `
+body.wide main,body.wide .top .in,body.wide footer{max-width:1760px}
+body.wide main{padding-left:clamp(16px,2.5vw,40px);padding-right:clamp(16px,2.5vw,40px)}
+.stabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:2px solid var(--line)}
+.stabs a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;margin-bottom:-2px;border-bottom:3px solid transparent;color:var(--ink-2);font-weight:700;text-decoration:none}
+.stabs a[aria-current]{color:var(--brand);border-bottom-color:var(--brand);background:var(--brand-soft);border-radius:10px 10px 0 0}
+.weeknav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:16px 0 4px}
+.point{display:block;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:12px;padding:14px 16px;color:var(--ink);text-decoration:none}
+.point.up{border-top-color:var(--new)}
+.point.down{border-top-color:var(--open)}
+.point>span{display:block}
+.point .k{font-size:.85rem;font-weight:700;color:var(--ink-2)}
+.point .v{font-size:1.9rem;font-weight:800;line-height:1.3;color:var(--brand)}
+.point.up .v{color:var(--new)}
+.point .s{font-size:.9rem;color:var(--ink-2)}
+a.point:hover,a.point:focus-visible{border-color:var(--brand)}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 24px;align-items:start}
+.sgrid>*{min-width:0}
+@media (min-width:1000px){
+.sgrid.n2,.sgrid.n3,.sgrid.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sgrid.n3>:last-child{grid-column:1/-1}
+}
+@media (min-width:1300px){
+.sgrid.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sgrid.n3>:last-child{grid-column:auto}
+}
+@media (min-width:1800px){.sgrid.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stbl{table-layout:fixed;font-variant-numeric:tabular-nums}
+.stbl th{background:var(--brand-soft)}
+.rank.stbl th,.rank.stbl td,.rank.stbl b,.rank.stbl .reg,.rank.stbl .val{white-space:normal}
+.stbl .c-rank{width:9%}
+.stbl .c-reg{width:21%}
+.stbl .c-val{width:25%}
+.stbl .c-n{width:13%}
+.stbl .smp{color:var(--ink-3)}
+.stbl .val{font-weight:700}
+.stbl .val .fsub{font-weight:400}
+.bar{display:block;height:8px;margin:3px 0 0;border-radius:4px;background:var(--brand-soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:4px}
+.bar.up i{background:var(--new)}
+.bar.down i{background:var(--open)}
+.delta-up{color:var(--new)}
+.delta-down{color:var(--open)}
+.delta-up::before{content:"▲ "}
+.delta-down::before{content:"▼ "}
+.more summary,.words summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:700;font-size:.9rem;color:var(--brand)}
+.more summary::before,.words summary::before{content:"▸";margin-right:8px}
+.more[open] summary::before,.words[open] summary::before{content:"▾"}
+.words{margin-top:24px}
+.words dl{margin:0;font-size:.92rem}
+.words dt{font-weight:700;margin-top:8px}
+.words dd{margin:0;color:var(--ink-2)}
+.top3{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:6px 16px}
+.top3 li{min-width:0}
+.regions th[scope="row"]{width:9em;background:var(--surface);font-size:.9rem;color:var(--ink)}
+.top3 li>div{display:inline;margin:0 6px}
+.rgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
+.rgrid li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.rgrid b{display:block;margin-bottom:6px}
+.rcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;margin-top:16px}
+.rcard{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:12px;padding:4px 16px 12px}
+.rcard h2{margin:12px 0 6px}
+.rcard ol{list-style:none;margin:0 0 8px;padding:0}
+.rcard li{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rcard li .bar{grid-column:2/4;margin:0}
+.weeks{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:12px}
+.weeks li{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:12px 16px}
+.weeks li>a{font-weight:700}
+.weeks .v{display:block;font-size:1.5rem;font-weight:800;color:var(--brand)}
+.stats-notice ul{padding-left:20px}
+@media (max-width:600px){
+.stabs a{flex:1;padding:0 6px}
+.point{padding:10px 14px}
+.point .v{font-size:1.6rem}
+.rank.stbl th,.rank.stbl td{padding:7px 4px}
+.stbl .c-reg,.stbl .reg{display:none}
+.stbl .c-rank{width:12%}
+.stbl .c-val{width:29%}
+.stbl .c-n{width:19%}
+.stbl .nm::after{content:attr(data-rg);display:block;font-size:.75rem;color:var(--ink-3)}
+.regions th[scope="row"],.regions td{display:block;width:auto}
+.top3{gap:8px}
+.top3 .bar{display:none}
+.top3 .val{margin-right:6px;font-weight:700}
+}
+`;
