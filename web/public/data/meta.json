@@ -1,17 +1,17 @@
 {
- "generatedAt": "2026-12-29T10:21:59.875Z",
- "start": "20261229",
+ "generatedAt": "2026-12-29T18:23:13.574Z",
+ "start": "20261230",
  "end": "20270228",
- "durationSec": 2027,
+ "durationSec": 1809,
  "requests": 4152,
  "ok": 4152,
  "fail": 0,
  "totals": {
   "forests": 185,
   "goods": 7457,
-  "available": 84300
+  "available": 84063
  },
- "newlyOpened": 399,
+ "newlyOpened": 962,
  "unknownCodes": {
   "NOTOPEN": 615
  },
