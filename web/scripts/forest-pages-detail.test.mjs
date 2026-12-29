@@ -213,6 +213,6 @@ test('빌드: /rank/ 전국 쪽과 /stats/ 가 서로를 가리킨다', () => {
   const nations = on.urls.filter((u) => /^\/rank\/([a-z]+\/)?$/.test(u));
   assert.ok(nations.length >= 4);
   for (const u of nations) assert.match(on.read(u), /<a href="\/stats\/">전체 비교표/, u);
-  for (const u of on.urls.filter((x) => /^\/rank\/[a-z]+\/[a-z]+\/$/.test(x))) assert.doesNotMatch(on.read(u), /href="\/stats\/"/, u);
+  for (const u of on.urls.filter((x) => /^\/rank\/[a-z]+\/[a-z]+\/$/.test(x))) assert.doesNotMatch(on.read(u).replace(/<nav class="stabs"[\s\S]*?<\/nav>/, ''), /href="\/stats\/"/, u); // 지역 쪽은 메뉴로만 간다(#83)
   assert.match(on.read('/stats/'), /href="\/rank\/"/);
 });

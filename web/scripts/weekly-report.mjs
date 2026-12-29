@@ -1,12 +1,27 @@
 // 주간 리포트(/weekly/) 본문 (이슈 #63). 순수 함수: 주간 스냅샷(collector/weekly.mjs)만 입력이고 문장은 틀에 값을 넣어 만든다.
 // ctx: { site, regions: [{code,name}], hasPage(id), alertAttr(o), rating(별점 구역 켜짐) }
-import { rank, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating } from './stats-pages.mjs';
+import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
+import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar } from './stats-pages.mjs';
 
 const DAY = 864e5;
 const addDays = (iso, n) => new Date(Date.parse(iso) + n * DAY).toISOString().slice(0, 10);
 const md = (iso) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
-const pct = (r) => `${r.value}%`;
+const pct = (r) => `${r.value}%${bar(r.value)}`;
+const signed = (v) => `${v > 0 ? '+' : ''}${v}%p`;
+const isPrevWeek = (snap, prev) => !!prev && Date.parse(snap.monday) - Date.parse(prev.monday) === 7 * DAY;
+
+/** 그 주 숙소 주말 예약률의 전국 가운데 값(기준을 채운 곳). 없으면 null */
+export function weekMedian(snap) {
+  const values = rank(snap, { metric: 'weekend', kind: '01' }).items.map((r) => r.value);
+  return values.length ? median(values) : null;
+}
+
+/** 이번 주 가운데 값과 바로 전주 대비(%p). 전주 스냅샷이 없으면 before·diff 는 null */
+export function medianChange(snap, prev) {
+  const now = weekMedian(snap);
+  const before = isPrevWeek(snap, prev) ? weekMedian(prev) : null;
+  return { now, before, diff: now == null || before == null ? null : Math.round((now - before) * 10) / 10 };
+}
 const won = (n) => `${num(n)}원`;
 
 /** 그 주 목요일이 속한 달의 몇 번째 목요일인지. monday 는 'YYYY-MM-DD' */
@@ -25,7 +40,7 @@ const breadcrumb = (ctx, tail) => ({
 });
 
 /** @returns {{urlPath:string,h1:string,title:string,description:string,body:string,jsonld:object[]}} */
-export function buildWeeklyReport(snap, prev, ctx) {
+export function buildWeeklyReport(snap, prev, ctx, next) {
   const name = (r) => forestCell(r, ctx.hasPage);
   const table = (ranked, valueHead, value, opts, sampleHead) => rankTable({ ...topRows(ranked, opts), valueHead, value, name, sampleHead });
   const section = (key, heading, html) => `<section data-sec="${key}">\n<h2>${heading}</h2>\n${html}\n</section>`;
@@ -37,55 +52,88 @@ export function buildWeeklyReport(snap, prev, ctx) {
   const grouped = full.length >= 2;
   // 묶었으면 그다음 10곳까지 싣는다(순위는 묶은 곳 다음부터 이어진다)
   const listed = grouped ? topRows(weekend.items.filter((r) => r.value < 100), { top: full.length + 10 }) : topRows(weekend.items);
+  const fullList = (list) => `<ul class="flist">${list.map((r) => `<li>${forestCell(r, ctx.hasPage)}<div class="fsub">${esc(r.sidoName)} ${esc(r.sigungu)} · 객실·날짜 ${num(r.sample)}칸</div></li>`).join('')}</ul>`;
   const fullHtml = grouped
     ? `<h3>예약률 100%: ${num(full.length)}곳</h3>
-<ul class="flist">${full.map((r) => `<li>${forestCell(r, ctx.hasPage)}<div class="fsub">${esc(r.sidoName)} ${esc(r.sigungu)} · 집계한 칸 ${num(r.sample)}개</div></li>`).join('')}</ul>\n`
+${fullList(full.slice(0, 5))}${full.length > 5 ? `\n<details class="more"><summary>나머지 ${num(full.length - 5)}곳 펼치기</summary>\n${fullList(full.slice(5))}\n</details>` : ''}\n`
     : '';
   const weekendHtml = fullHtml + (grouped && !listed.rows.length ? '' : rankTable({ ...listed, valueHead: '주말 예약률', value: pct, name }));
 
-  const sections = [section('weekend', '주말 예약률이 높은 숙소', weekendHtml)];
-  sections.push(section('weekday', '평일 예약률이 높은 숙소', table(rank(snap, { metric: 'weekday', ...lodging }).items, '평일 예약률', pct)));
+  const sections = {};
+  const add = (key, heading, html) => { sections[key] = section(key, heading, html).replace('<h2>', `<h2 id="sec-${key}">`); };
+  add('weekend', '주말 예약률이 높은 숙소', weekendHtml);
+  add('weekday', '평일 예약률이 높은 숙소', table(rank(snap, { metric: 'weekday', ...lodging }).items, '평일 예약률', pct));
 
-  sections.push(section('region', '지역별 주말 예약률 상위 3', ctx.regions
-    .map((g) => `<h3>${esc(g.name)}</h3>\n${table(rank(snap, { metric: 'weekend', ...lodging, sido: g.code }).items, '주말 예약률', pct, { top: 3, max: 10 })}`)
-    .join('\n')));
+  // 지역별 상위 3은 한 표. 동률은 rank() 가 준 같은 순위를 그대로 적는다
+  const regionRows = ctx.regions.map((g) => {
+    const { rows, cut } = topRows(rank(snap, { metric: 'weekend', ...lodging, sido: g.code }).items, { top: 3, max: 10 });
+    const list = rows.length
+      ? `<ol class="top3">${rows.map((r) => `<li data-id="${esc(r.id)}" data-rank="${r.rank}">${r.rank}위 ${forestCell(r, ctx.hasPage)}<span class="val">${pct(r)}</span><span class="fsub">객실·날짜 ${num(r.sample)}칸</span></li>`).join('')}</ol>`
+      : '해당하는 곳이 없습니다.';
+    return `<tr><th scope="row">${esc(g.name)}</th><td>${list}${cut ? `<p class="fsub">같은 순위 ${num(cut)}곳을 더 표에서 줄였습니다.</p>` : ''}</td></tr>`;
+  });
+  add('region', '지역별 주말 예약률 상위 3', `<table class="regions"><tbody>\n${regionRows.join('\n')}\n</tbody></table>`);
 
   const weekendDates = snap.weekends.this.map(md).join('·');
+  const open = weekendDates ? rank(snap, { metric: 'open', ...lodging }).items : [];
   if (weekendDates) {
-    sections.push(section('open', `${weekendDates} 주말에 아직 자리가 있는 곳의 주말 예약률`,
+    add('open', `${weekendDates} 주말에 아직 자리가 있는 곳의 주말 예약률`,
       `<p>기준 시각에 이 주말 객실이 남아 있던 곳입니다. 남은 자리는 객실 × 체크인 날짜 수입니다.</p>
-${table(rank(snap, { metric: 'open', ...lodging }).items, '주말 예약률', (r) => `${r.value}%<div class="fsub">남은 자리 ${num(r.open)}건</div>`)}`));
+${table(open, '주말 예약률', (r) => `${pct(r)}<div class="fsub">남은 자리 ${num(r.open)}건</div>`)}`);
   }
 
-  sections.push(section('price', '주말 1박 요금이 낮은 숙소',
+  add('price', '주말 1박 요금이 낮은 숙소',
     `<p>비수기 주말 1박 요금표 기준으로, 휴양림의 객실 요금 평균이 낮은 순서입니다.</p>
-${table(rank(snap, { metric: 'price', ...lodging, minSample: 1 }).items, '비수기 주말 1박', (r) => `평균 ${won(r.value)}<div class="fsub">최저 ${won(r.min)}</div>`)}`));
+${table(rank(snap, { metric: 'price', ...lodging, minSample: 1 }).items, '비수기 주말 1박', (r) => `평균 ${won(r.value)}<div class="fsub">최저 ${won(r.min)}</div>`)}`);
 
   // 새로 빈 자리. changes.json 이 2,000건에서 잘리므로 담긴 시작 시각을 적는다
   if (snap.changes.since) {
     const t = kst(snap.changes.since);
     const since = `${t.month}/${t.day} ${t.time}`;
-    sections.push(section('fresh', `새로 빈 자리가 많은 곳 (${since} 이후)`,
+    add('fresh', `새로 빈 자리가 많은 곳 (${since} 이후)`,
       `<p>${since} 이후 예약완료·대기에서 예약가능으로 바뀐 숙소·야영장 자리를 셌습니다. 변경 기록은 최근 2,000건까지만 남아 그보다 앞의 것은 빠집니다.</p>
-${table(rank(snap, { metric: 'fresh' }).items, '새로 빈 자리', (r) => `${num(r.value)}건`)}`));
+${table(rank(snap, { metric: 'fresh' }).items, '새로 빈 자리', (r) => `${num(r.value)}건`)}`);
   }
 
   // 전주 대비. 바로 한 주 전 스냅샷이 있을 때만
-  if (prev && Date.parse(snap.monday) - Date.parse(prev.monday) === 7 * DAY) {
-    const change = (metric) => table(rank(snap, { metric, ...lodging, prev }).items, '전주 대비', (r) => `${r.value > 0 ? '+' : ''}${r.value}%p<div class="fsub">${r.from}% → ${r.to}%</div>`, { top: 5, max: 10 });
-    sections.push(section('change', '전주 대비 주말 예약률 변화', `<h3>오른 곳</h3>\n${change('up')}\n<h3>내린 곳</h3>\n${change('down')}`));
+  const moved = { up: [], down: [] };
+  if (isPrevWeek(snap, prev)) {
+    for (const metric of ['up', 'down']) moved[metric] = rank(snap, { metric, ...lodging, prev }).items;
+    const max = Math.max(1, ...[...moved.up, ...moved.down].map((r) => Math.abs(r.value)));
+    const change = (metric) => table(moved[metric], '전주 대비', (r) => `<span class="delta-${metric}">${signed(r.value)}</span>${bar((Math.abs(r.value) / max) * 100, metric)}<div class="fsub">${r.from}% → ${r.to}%</div>`, { top: 5, max: 10 });
+    add('change', '전주 대비 주말 예약률 변화', `<div class="sgrid n2">\n<div><h3>오른 곳</h3>\n${change('up')}</div>\n<div><h3>내린 곳</h3>\n${change('down')}</div>\n</div>`);
   }
 
   const camp = rank(snap, { metric: 'weekend', kind: '02' }).items;
-  if (camp.length >= 10) sections.push(section('camp', '주말 예약률이 높은 야영장', table(camp, '주말 예약률', pct)));
+  if (camp.length >= 10) add('camp', '주말 예약률이 높은 야영장', table(camp, '주말 예약률', pct));
 
   // 네이버 별점. 설정이 꺼졌거나 별점이 없는 옛 스냅샷이면 구역째 빠진다(이용 조건 미확인)
   if (ctx.rating && hasRating(snap)) {
     const rated = rank(snap, { metric: 'rating' }).items;
-    sections.push(section('rating', '네이버 별점 상위 10',
+    add('rating', '네이버 별점 상위 10',
       `<p>네이버 지도 방문자 리뷰 기준 · ${esc(snap.naverAt)} 기준 · 방문자 리뷰 ${MIN_REVIEWS}건 이상인 ${num(rated.length)}곳 안에서 별점이 높은 순서입니다. 숙소·야영장을 나누지 않은 휴양림 전체의 값입니다.</p>
-${table(rated, '별점', (r) => r.value.toFixed(2), undefined, '방문자 리뷰 수')}`));
+${table(rated, '별점', (r) => r.value.toFixed(2), undefined, '방문자 리뷰 수')}`);
   }
+
+  // 이번 주 요점
+  const mc = medianChange(snap, prev);
+  const card = (href, cls, k, v, s) => `<a class="point${cls}" href="${href}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s}</span></a>`;
+  const points = [
+    weekendDates && card('#sec-open', '', `${weekendDates} 주말에 자리가 남은 숙소`, `${num(open.length)}곳`, `받는 칸 ${MIN_SAMPLE}개 이상인 곳 기준 · 목록 보기`),
+    mc.now != null && card('#sec-weekend', '', '전국 주말 예약률 가운데 값', `${mc.now}%`,
+      mc.diff == null ? '지난주 자료가 없어 견주지 않습니다' : `지난주 ${mc.before}%에서 ${mc.diff ? signed(mc.diff) : '변화 없음'}`),
+    moved.up[0] && card('#sec-change', ' up', '예약률이 가장 많이 오른 곳', signed(moved.up[0].value), `${esc(moved.up[0].name)} · ${moved.up[0].from}% → ${moved.up[0].to}%`),
+    moved.down[0] && card('#sec-change', ' down', '예약률이 가장 많이 내린 곳', signed(moved.down[0].value), `${esc(moved.down[0].name)} · ${moved.down[0].from}% → ${moved.down[0].to}%`),
+  ].filter(Boolean);
+  const pointsHtml = points.length ? `<section data-sec="points">\n<div class="points">${points.join('')}</div>\n</section>` : '';
+
+  // 갈 수 있는 곳 → 오른 곳·내린 곳 → 순위(꽉 찬 곳은 뒤)
+  const grid = (keys) => { const list = keys.map((k) => sections[k]).filter(Boolean); return `<div class="sgrid n${list.length}">\n${list.join('\n')}\n</div>`; };
+  const body_ = [grid(['open', 'fresh', 'price']), sections.change, grid(['weekend', 'weekday', 'camp', 'rating']), sections.region]
+    .filter(Boolean).join('\n');
+
+  const weekLink = (s, label) => `<a class="btn" href="${urlOf(s)}">${label}</a>`;
+  const weekNav = [prev && weekLink(prev, `← ${weekName(prev.monday)}`), next && weekLink(next, `${weekName(next.monday)} →`)].filter(Boolean);
 
   const h1 = h1Of(snap);
   const asOf = asOfOf(snap);
@@ -97,8 +145,9 @@ ${table(rated, '별점', (r) => r.value.toFixed(2), undefined, '방문자 리뷰
   const body = `<p class="crumb"><a href="/">홈</a> › <a href="/weekly/">주간 리포트</a> › ${weekName(snap.monday)}</p>
 <h1>${h1}</h1>
 <p class="lead">기준 시각 ${asOf} · 조회 기간 ${range} 체크인(1박)</p>
-<p>${summary} 아래 값은 기준 시각의 것으로 고정돼 있습니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.</p>
-${sections.join('\n')}
+<p>${summary} 아래 값은 기준 시각의 것으로 고정돼 있습니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요. <a href="#how">산식·한계와 말 풀이</a></p>${weekNav.length ? `\n<p class="weeknav">${weekNav.join('')}</p>` : ''}
+${pointsHtml}
+${body_}
 ${statsNotice({ asOf, leftOut: weekendLeftOut(snap) })}
 <div class="actions">
   <button type="button" class="btn alert" data-alert="${ctx.alertAttr({ label: '전국 휴양림 주말 빈자리', filters: [{ key: 'weekend', op: 'eq', value: true }] })}">🔔 빈자리 알림 받기</button>
@@ -129,7 +178,7 @@ ${statsNotice({ asOf, leftOut: weekendLeftOut(snap) })}
  */
 export function buildWeeklyPages({ enabled, snapshots, ctx }) {
   if (!enabled || !snapshots.length) return { pages: [], linkHtml: '', guides: [] };
-  const reports = snapshots.map((s, i) => ({ ...buildWeeklyReport(s, snapshots[i - 1], ctx), asOf: asOfOf(s), freq: 'yearly', pri: '0.4' })).reverse();
+  const reports = snapshots.map((s, i) => ({ ...buildWeeklyReport(s, snapshots[i - 1], ctx, snapshots[i + 1]), mc: medianChange(s, snapshots[i - 1]), asOf: asOfOf(s), freq: 'yearly', pri: '0.4' })).reverse();
   const [latest] = reports;
   Object.assign(latest, { freq: 'weekly', pri: '0.6' });
   const list = {
@@ -141,8 +190,8 @@ export function buildWeeklyPages({ enabled, snapshots, ctx }) {
     body: `<p class="crumb"><a href="/">홈</a> › 주간 리포트</p>
 <h1>자연휴양림 주간 예약률 리포트</h1>
 <p class="lead">그 주에 처음 수집한 예약 현황으로 만듭니다. 최신 주가 위에 있습니다.</p>
-<ul>
-${reports.map((r) => `<li><a href="${r.urlPath}">${r.h1}</a> <span class="fsub">${r.asOf}</span></li>`).join('\n')}
+<ul class="weeks">
+${reports.map((r) => `<li><a href="${r.urlPath}">${r.h1}</a> <span class="fsub">${r.asOf}</span>${r.mc.now == null ? '' : `<span class="v">${r.mc.now}%</span><span class="fsub">주말 예약률 가운데 값${r.mc.diff == null ? '' : ` · 지난주 대비 ${signed(r.mc.diff)}`}</span>${bar(r.mc.now)}`}</li>`).join('\n')}
 </ul>`,
     jsonld: [breadcrumb(ctx, [])],
   };

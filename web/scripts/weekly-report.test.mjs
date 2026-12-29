@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { rank } from '../src/lib/rank.mjs';
 import { similarity } from './similarity.mjs';
 import { statsEnabled, ratingEnabled, readWeekly } from './stats-pages.mjs';
-import { weekName, buildWeeklyReport, buildWeeklyPages } from './weekly-report.mjs';
+import { weekName, buildWeeklyReport, buildWeeklyPages, weekMedian, medianChange } from './weekly-report.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = (t) => {
@@ -74,7 +74,9 @@ test('표의 순위와 값은 rank() 결과와 같다', () => {
   assert.deepEqual(rows(section(body, 'open')), expected(snap, { metric: 'open', kind: '01' }, (r) => `${r.value}% 남은 자리 ${r.open}건`));
   assert.deepEqual(rows(section(body, 'price')), expected(snap, { metric: 'price', kind: '01', minSample: 1 }, (r) => `평균 ${won(r.value)} 최저 ${won(r.min)}`));
   assert.deepEqual(rows(section(body, 'fresh')), expected(snap, { metric: 'fresh' }, (r) => `${r.value}건`));
-  assert.deepEqual(rows(section(body, 'region')), REGIONS.flatMap((g) => expected(snap, { metric: 'weekend', kind: '01', sido: g.code }, pct, 3)));
+  const top3 = [...section(body, 'region').matchAll(/<li data-id="([^"]+)" data-rank="(\d+)">[\s\S]*?<span class="val">([\d.]+%)/g)].map((m) => ({ id: m[1], rank: +m[2], value: m[3] }));
+  assert.deepEqual(top3, REGIONS.flatMap((g) => expected(snap, { metric: 'weekend', kind: '01', sido: g.code }, pct, 3)));
+  assert.equal(section(body, 'region').match(/<table/g).length, 1, '지역별 상위 3은 한 표');
   assert.match(textOf(section(body, 'open')), /남은 자리/);
   assert.match(textOf(section(body, 'price')), /비수기 주말 1박/);
   assert.match(body, /뺀 곳: 휴양림 1곳\(주말 받는 칸 100개 미만 1곳, 숙소 예약 자료 없음 0곳\)/);
@@ -131,6 +133,34 @@ test('전주 대비 구역은 한 주 전 스냅샷이 있을 때만', () => {
   const ids = (metric) => rank(now, { metric, kind: '01', prev: before }).items.filter((x) => x.rank <= 5).slice(0, 10).map((x) => x.id);
   assert.ok(ids('up').length && ids('down').length);
   assert.deepEqual(rows(sec).map((x) => x.id), [...ids('up'), ...ids('down')]);
+});
+
+test('요점: 전국 가운데 값과 전주 대비는 두 스냅샷에서 계산하고, 전주가 없으면 견주지 않는다', () => {
+  const make = (monday, booked, extra) => snapshot(monday, booked.map((b, i) => forest(i + 1, { booked: b })), extra);
+  const now = make('2026-12-21', [180, 100, 60, 40]); // 90, 50, 30, 20 → 40%
+  const before = make('2026-12-14', [180, 90, 50, 40], { week: '2026-W51' }); // 90, 45, 25, 20 → 35%
+  assert.equal(weekMedian(now), 40);
+  assert.deepEqual(medianChange(now, before), { now: 40, before: 35, diff: 5 });
+  assert.deepEqual(medianChange(now, null), { now: 40, before: null, diff: null });
+  assert.deepEqual(medianChange(now, make('2026-12-07', [1])), { now: 40, before: null, diff: null });
+  const points = (prev) => textOf(section(buildWeeklyReport(now, prev, CTX).body, 'points'));
+  assert.match(points(before), /가운데 값 40% 지난주 35%에서 \+5%p/);
+  assert.match(points(before), /가장 많이 오른 곳 \+5%p/);
+  assert.match(points(null), /가운데 값 40% 지난주 자료가 없어/);
+  assert.doesNotMatch(points(null), /오른 곳|내린 곳/);
+});
+
+test('순서는 요점 → 갈 수 있는 곳 → 오른 곳·내린 곳 → 순위, 표는 5곳만 펼쳐 둔다', () => {
+  const now = snapshot('2026-12-21', base());
+  const before = snapshot('2026-12-14', base().map((f) => ({ ...f, kinds: { '01': { ...f.kinds['01'], we: [f.kinds['01'].we[0] - 10, 200] } } })), { week: '2026-W51' });
+  const { body } = buildWeeklyReport(now, before, CTX);
+  const at = ['points', 'open', 'change', 'weekend', 'region'].map((k) => body.indexOf(`data-sec="${k}"`));
+  assert.ok(at.every((x) => x > 0), String(at));
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  const weekend = section(body, 'weekend');
+  assert.equal(rows(weekend.split('<details')[0]).length, 5);
+  assert.equal(rows(weekend).length, 10);
+  assert.match(body, /href="\/weekly\/2026-W51\/">← 12월 3주차/);
 });
 
 test('야영장 구역은 집계 기준을 채운 곳이 10곳 이상일 때만', () => {

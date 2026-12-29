@@ -6,7 +6,23 @@ const KINDS = { lodging: '01', camp: '02' };
 const BY_KIND = ['weekday', 'weekend', 'change', 'price', 'open']; // 숙소·야영장 값이 따로 있는 열
 const TEXT = { name: (r) => r.name, region: (r) => r.area, type: (r) => TYPES[r.type] };
 
-export const DEFAULT_STATE = { sort: 'weekend', dir: 'desc', region: '', type: '', kind: 'lodging', q: '' };
+export const DEFAULT_STATE = { sort: 'weekend', dir: 'desc', region: '', type: '', kind: 'lodging', q: '', only: '' };
+
+// 자주 쓰는 고르기 단추. only 는 줄 거르기: open 이번 주말 자리 있음, down 지난주보다 예약률이 내린 곳
+export const PRESETS = {
+  open: { only: 'open' },
+  cheap: { sort: 'price', dir: 'asc' },
+  down: { only: 'down', sort: 'change', dir: 'asc' },
+  star: { sort: 'rating', dir: 'desc' },
+};
+const ONLY = { open: (r, k) => Number(r[`open-${k}`]) > 0, down: (r, k) => Number(r[`change-${k}`]) < 0 };
+
+export const isPreset = (state, name) => Object.entries(PRESETS[name]).every(([k, v]) => state[k] === v);
+
+/** 단추를 누르면 그 고르기를 켜고, 켜져 있으면 끈다(그 단추가 바꾼 값만 기본값으로) */
+export const applyPreset = (state, name) => (isPreset(state, name)
+  ? { ...state, ...Object.fromEntries(Object.keys(PRESETS[name]).map((k) => [k, DEFAULT_STATE[k]])) }
+  : { ...state, ...PRESETS[name] });
 
 const defaultDir = (sort) => (TEXT[sort] || sort === 'price' ? 'asc' : 'desc');
 
@@ -24,6 +40,7 @@ export function parseQuery(search, { sorts, regions }) {
   if (Object.hasOwn(TYPES, p.get('type') ?? '')) state.type = p.get('type');
   if (p.get('kind') === 'camp') state.kind = 'camp';
   state.q = p.get('q') ?? '';
+  if (Object.hasOwn(ONLY, p.get('only') ?? '')) state.only = p.get('only');
   return state;
 }
 
@@ -33,6 +50,7 @@ export function toQuery(state) {
   for (const key of ['region', 'type']) if (state[key]) p.set(key, state[key]);
   if (state.kind !== DEFAULT_STATE.kind) p.set('kind', state.kind);
   if (state.q) p.set('q', state.q);
+  if (state.only) p.set('only', state.only);
   return p.size ? `?${p}` : '';
 }
 
@@ -56,8 +74,8 @@ export function sortRows(rows, { sort, dir, kind }) {
 }
 
 const squash = (s) => s.replace(/\s+/g, '').toLowerCase();
-export const matches = (row, { region, type, q }) =>
-  (!region || row.region === region) && (!type || row.type === type) && squash(row.name).includes(squash(q));
+export const matches = (row, { region, type, q, only, kind }) =>
+  (!only || ONLY[only](row, KINDS[kind])) && (!region || row.region === region) && (!type || row.type === type) && squash(row.name).includes(squash(q));
 
 function init(root) {
   const ctl = root.querySelector('.stats-ctl');
@@ -65,6 +83,7 @@ function init(root) {
   const heads = [...root.querySelectorAll('thead th[data-col]')];
   const count = root.querySelector('.stats-count');
   const empty = root.querySelector('.stats-empty');
+  const presets = [...root.querySelectorAll('[data-preset]')];
   const fields = Object.fromEntries(['region', 'type', 'kind', 'q'].map((n) => [n, ctl.querySelector(`[name="${n}"]`)]));
   const rows = [...body.rows].map((tr) => Object.assign(Object.fromEntries([...tr.attributes].map((a) => [a.name.slice(5), a.value])), { tr }));
 
@@ -84,6 +103,7 @@ function init(root) {
       if (th.dataset.col === state.sort) th.setAttribute('aria-sort', state.dir === 'asc' ? 'ascending' : 'descending');
       else th.removeAttribute('aria-sort');
     }
+    for (const b of presets) b.setAttribute('aria-pressed', String(isPreset(state, b.dataset.preset)));
     count.textContent = `${rows.length}곳 중 ${shown}곳`;
     empty.hidden = shown > 0;
   }
@@ -101,13 +121,14 @@ function init(root) {
     button.addEventListener('click', () => update(nextSort(state, th.dataset.col)));
     th.append(button);
   }
+  for (const b of presets) b.addEventListener('click', () => update(applyPreset(state, b.dataset.preset)));
   for (const [name, el] of Object.entries(fields)) {
     el.value = state[name];
     el.addEventListener('input', () => update({ ...state, [name]: el.value }));
   }
   empty.querySelector('button').addEventListener('click', () => {
     for (const name of ['region', 'type', 'q']) fields[name].value = '';
-    update({ ...state, region: '', type: '', q: '' });
+    update({ ...state, region: '', type: '', q: '', only: '' });
     fields.q.focus();
   });
   ctl.hidden = false;

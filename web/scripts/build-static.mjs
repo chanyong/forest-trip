@@ -27,7 +27,7 @@ import { buildForestRank } from './forest-rank.mjs';
 import { splitForests } from '../src/lib/forest-pages.mjs';
 import { buildCuration } from './curation.mjs';
 import { buildReservationGuide } from './reservation.mjs';
-import { statsEnabled, ratingEnabled, readWeekly, REBUILD_LINE } from './stats-pages.mjs';
+import { statsEnabled, ratingEnabled, readWeekly, REBUILD_LINE, statsMenu, STATS_CSS } from './stats-pages.mjs';
 import { buildWeeklyPages } from './weekly-report.mjs';
 import { buildRankPages, latestNaverAt } from './rank-pages.mjs';
 import { buildStatsPage } from './stats-table.mjs';
@@ -244,7 +244,7 @@ try{var th=localStorage.getItem('theme');if(th)document.documentElement.dataset.
 </script>`;
 const alertAttr = (o) => esc(JSON.stringify({ site: 'supgaja.com', ...o }));
 
-function page({ urlPath, title, description, body, jsonld = [] }) {
+function page({ urlPath, title, description, body, jsonld = [], css = '' }) {
   const url = SITE + urlPath;
   const ld = [
     { '@context': 'https://schema.org', '@type': 'Organization', name: '숲가자', url: SITE + '/', logo: SITE + '/icon-512.png', legalName: '넥스트웨이브', taxID: '311-11-67514', founder: { '@type': 'Person', name: '홍지혜' }, email: 'supgaja@gmail.com' },
@@ -276,10 +276,10 @@ function page({ urlPath, title, description, body, jsonld = [] }) {
 <meta name="twitter:image" content="${SITE}/og-image.png" />
 ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
 ${GA}
-<style>${CSS}</style>
+<style>${CSS}${css}</style>
 ${ALERT_JS}
 </head>
-<body>
+<body${css ? ' class="wide"' : ''}>
 <header class="top"><div class="in">
   <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3l-8 11h4.5l-6 8H13v6h6v-6h6.5l-6-8H24z" fill="#e8f3ea" /></svg></span>숲가자</a>
   <a class="back" href="/">← 전국 빈자리 찾기</a>
@@ -352,7 +352,7 @@ const statsTable = buildStatsPage({
   enabled: statsEnabled(STATS_FILE),
   snapshot: liveSnapshot,
   weekly: readWeekly(process.env.SUPGAJA_WEEKLY_DIR || path.join(WEB, '../data/weekly')),
-  ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr, rating: ratingEnabled(STATS_FILE), rankPath: ranks.pages.length ? '/rank/' : null },
+  ctx: { site: SITE, regions: REGIONS, hasPage: (id) => HAS_PAGE.has(id), alertAttr, rating: ratingEnabled(STATS_FILE) },
 });
 
 // 휴양림 페이지의 순위 한 줄(이슈 #51). 순위 페이지와 같은 스냅샷을 쓰고, 설정이 꺼지면 빈다
@@ -620,11 +620,15 @@ for (const p of cur.expired) {
 write('reservation', page({ urlPath: resv.urlPath, title: resv.title, description: resv.description, body: resv.body, jsonld: resv.jsonld }));
 
 // ---- 6-5. 주간 리포트 쓰기 (이슈 #63) ----
-for (const p of weekly.pages) write(p.urlPath.slice(1, -1), page(p));
-for (const p of ranks.pages) write(p.urlPath.slice(1, -1), page(p)); // 상시 순위(이슈 #64)
+// 세 통계 화면은 넓은 틀과 같은 메뉴를 쓴다(이슈 #83). 메뉴는 만든 화면만 가리킨다
+const statsLinks3 = [[weekly, '/weekly/', '주간 리포트'], [ranks, '/rank/', '순위'], [statsTable, '/stats/', '비교표']]
+  .filter(([x]) => x.pages.length).map(([, p, label]) => ({ path: p, label }));
+const statsHtml = (p) => page({ ...p, css: STATS_CSS, body: statsMenu(statsLinks3, p.urlPath) + p.body });
+for (const p of weekly.pages) write(p.urlPath.slice(1, -1), statsHtml(p));
+for (const p of ranks.pages) write(p.urlPath.slice(1, -1), statsHtml(p)); // 상시 순위(이슈 #64)
 
 // ---- 6-6. 통계 조회 화면 쓰기 (이슈 #65) ----
-for (const p of statsTable.pages) write(p.urlPath.slice(1, -1), page(p));
+for (const p of statsTable.pages) write(p.urlPath.slice(1, -1), statsHtml(p));
 
 // ---- 7. sitemap ----
 const today = generatedKST.slice(0, 10);

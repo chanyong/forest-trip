@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { rank } from '../src/lib/rank.mjs';
 import { buildStatsTable, buildStatsPage } from './stats-table.mjs';
-import { parseQuery, toQuery, sortRows, matches, nextSort, DEFAULT_STATE } from '../public/stats.js';
+import { parseQuery, toQuery, sortRows, matches, nextSort, applyPreset, isPreset, DEFAULT_STATE } from '../public/stats.js';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = (t) => {
@@ -129,12 +129,32 @@ test('거르기: 지역·운영·이름', () => {
   assert.deepEqual(pick({ region: 'gyeonggi', type: 'national' }), []);
 });
 
+test('고르기 단추: 켜고 끄며, 거른 줄과 주소 왕복', () => {
+  const rows = trs(table().body).map((r) => r.d);
+  const cheap = applyPreset(DEFAULT_STATE, 'cheap');
+  assert.ok(isPreset(cheap, 'cheap'));
+  assert.deepEqual([cheap.sort, cheap.dir], ['price', 'asc']);
+  assert.deepEqual(applyPreset(cheap, 'cheap'), DEFAULT_STATE);
+  const open = applyPreset(DEFAULT_STATE, 'open');
+  assert.deepEqual(rows.filter((r) => matches(r, open)).map((r) => r.id), ['F02', 'F01', 'F05', 'F03']);
+  const down = { 'change-01': '-5', name: 'a' };
+  assert.ok(matches(down, applyPreset(DEFAULT_STATE, 'down')));
+  assert.ok(!matches({ 'change-01': '0', name: 'a' }, applyPreset(DEFAULT_STATE, 'down')));
+  assert.ok(!matches({ name: 'a' }, applyPreset(DEFAULT_STATE, 'down')));
+  assert.equal(toQuery(open), '?only=open');
+  assert.equal(parseQuery('?only=open', { sorts: [], regions: [] }).only, 'open');
+  assert.equal(parseQuery('?only=x', { sorts: [], regions: [] }).only, '');
+  const presets = (o) => [...table(o).body.matchAll(/data-preset="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(presets(), ['open', 'cheap', 'star'], '지난주 자료가 없으면 내린 곳 단추 없음');
+  assert.deepEqual(presets({ ctx: { rating: false } }), ['open', 'cheap']);
+});
+
 const ALLOWED = { sorts: ['name', 'region', 'type', 'weekday', 'weekend', 'price', 'open'], regions: ['gyeonggi', 'gangwon'] };
 
 test('주소 쿼리: 기본 상태는 비고, 왕복하며, 모르는 값은 무시한다', () => {
   assert.equal(toQuery(DEFAULT_STATE), '');
   assert.deepEqual(parseQuery('', ALLOWED), DEFAULT_STATE);
-  const state = { sort: 'price', dir: 'asc', region: 'gangwon', type: 'national', kind: 'camp', q: '숲 & 물' };
+  const state = { sort: 'price', dir: 'asc', region: 'gangwon', type: 'national', kind: 'camp', q: '숲 & 물', only: 'down' };
   assert.deepEqual(parseQuery(toQuery(state), ALLOWED), state);
   assert.match(toQuery(state), /^\?sort=price&dir=asc&region=gangwon&type=national&kind=camp&q=/);
   assert.equal(toQuery({ ...DEFAULT_STATE, dir: 'asc' }), '?sort=weekend&dir=asc');
@@ -246,6 +266,17 @@ test('빌드: 켜져 있으면 전체 휴양림 표와 sitemap·llms·내부 링
   assert.match(sitemap, /supgaja\.com\/stats\/</);
   assert.match(llms, /\]\(https:\/\/supgaja\.com\/stats\/\)/);
   for (const page of [insights, forests]) assert.equal(page.match(/href="\/stats\/"/g)?.length, 1);
+});
+
+test('빌드: 세 통계 화면에 같은 메뉴가 있고 지금 화면이 표시된다', (t) => {
+  const b = build(t, { enabled: true, naverRating: true });
+  for (const [file, path_] of [['stats/index.html', '/stats/'], ['rank/index.html', '/rank/'], ['rank/weekend/index.html', '/rank/']]) {
+    const menu = b.read(file).match(/<nav class="stabs"[\s\S]*?<\/nav>/)[0];
+    assert.match(menu, new RegExp(`href="${path_}" aria-current="page"`), file);
+    assert.match(menu, /href="\/rank\/"/);
+    assert.match(menu, /href="\/stats\/"/);
+    assert.doesNotMatch(menu, /\/weekly\//, '스냅샷이 없으면 주간 리포트 메뉴도 없다');
+  }
 });
 
 test('빌드: enabled 가 false 면 페이지·sitemap·llms 줄·내부 링크가 모두 없다', (t) => {
