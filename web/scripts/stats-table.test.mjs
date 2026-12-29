@@ -149,6 +149,23 @@ test('고르기 단추: 켜고 끄며, 거른 줄과 주소 왕복', () => {
   assert.deepEqual(presets({ ctx: { rating: false } }), ['open', 'cheap']);
 });
 
+test('고르기 단추 둘: 거르기는 함께, 순서는 하나만, 주소로 다시 열면 같다', () => {
+  const press = (...names) => names.reduce(applyPreset, DEFAULT_STATE);
+  const on = (s) => ['open', 'cheap', 'down', 'star'].filter((n) => isPreset(s, n));
+  const both = press('down', 'open');
+  assert.deepEqual(on(both), ['open', 'down']);
+  assert.equal(both.only, 'open,down');
+  const rows = [{ name: 'a', 'open-01': '1', 'change-01': '-1' }, { name: 'b', 'open-01': '1', 'change-01': '2' }, { name: 'c', 'open-01': '0', 'change-01': '-1' }];
+  assert.deepEqual(rows.filter((r) => matches(r, both)).map((r) => r.name), ['a']);
+  assert.deepEqual(on(applyPreset(both, 'open')), ['down']);
+  assert.deepEqual(on(press('open', 'down', 'cheap')), ['open', 'cheap', 'down']);
+  assert.deepEqual(on(press('open', 'down', 'cheap', 'star')), ['open', 'down', 'star']);
+  assert.deepEqual(on(press('open', 'star', 'star')), ['open']);
+  const full = press('open', 'down', 'cheap');
+  assert.deepEqual(parseQuery(toQuery(full), { sorts: ['price'], regions: [] }), full);
+  assert.equal(parseQuery('?only=down,x,open', { sorts: [], regions: [] }).only, 'open,down');
+});
+
 const ALLOWED = { sorts: ['name', 'region', 'type', 'weekday', 'weekend', 'price', 'open'], regions: ['gyeonggi', 'gangwon'] };
 
 test('주소 쿼리: 기본 상태는 비고, 왕복하며, 모르는 값은 무시한다', () => {

@@ -184,7 +184,7 @@ const STYLE = `
 @media (min-width:1200px){.stats table{font-size:.92rem}.stats th,.stats td{padding:8px 10px}}
 .stats td[data-col="region"],.stats td[data-col="type"]{white-space:nowrap}
 .stats thead th{vertical-align:bottom}
-.stats thead .fsub{display:block;font-weight:400;font-size:.72rem}
+.stats thead .fsub{display:block;color:var(--ink-2);font-weight:400;font-size:.72rem}
 .stats tr>:first-child{position:sticky;left:0;z-index:1;min-width:9.5em;border-right:1px solid var(--line);overflow-wrap:anywhere}
 .stats tbody th{background:var(--surface);font-size:inherit;color:inherit;font-weight:400;border-bottom:1px solid var(--line)}
 .stats tbody tr:last-child>*{border-bottom:0}

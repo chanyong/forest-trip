@@ -8,21 +8,25 @@ const TEXT = { name: (r) => r.name, region: (r) => r.area, type: (r) => TYPES[r.
 
 export const DEFAULT_STATE = { sort: 'weekend', dir: 'desc', region: '', type: '', kind: 'lodging', q: '', only: '' };
 
-// 자주 쓰는 고르기 단추. only 는 줄 거르기: open 이번 주말 자리 있음, down 지난주보다 예약률이 내린 곳
-export const PRESETS = {
-  open: { only: 'open' },
-  cheap: { sort: 'price', dir: 'asc' },
-  down: { only: 'down', sort: 'change', dir: 'asc' },
-  star: { sort: 'rating', dir: 'desc' },
-};
+// 자주 쓰는 고르기 단추. only 는 줄 거르기(open 이번 주말 자리 있음, down 지난주보다 예약률이 내린 곳)로 둘을 함께 켤 수 있고
+// 'open,down' 꼴로 담는다. 순서를 바꾸는 단추(cheap, star)는 하나만 켜지며 거르기는 그대로 둔다
 const ONLY = { open: (r, k) => Number(r[`open-${k}`]) > 0, down: (r, k) => Number(r[`change-${k}`]) < 0 };
+const SORT_PRESETS = { cheap: { sort: 'price', dir: 'asc' }, star: { sort: 'rating', dir: 'desc' } };
+const onlyList = (only) => Object.keys(ONLY).filter((n) => (only ?? '').split(',').includes(n)); // 늘 같은 순서
 
-export const isPreset = (state, name) => Object.entries(PRESETS[name]).every(([k, v]) => state[k] === v);
+export const isPreset = (state, name) => (name in ONLY
+  ? onlyList(state.only).includes(name)
+  : state.sort === SORT_PRESETS[name].sort && state.dir === SORT_PRESETS[name].dir);
 
-/** 단추를 누르면 그 고르기를 켜고, 켜져 있으면 끈다(그 단추가 바꾼 값만 기본값으로) */
-export const applyPreset = (state, name) => (isPreset(state, name)
-  ? { ...state, ...Object.fromEntries(Object.keys(PRESETS[name]).map((k) => [k, DEFAULT_STATE[k]])) }
-  : { ...state, ...PRESETS[name] });
+/** 단추를 누르면 그 고르기를 켜고, 켜져 있으면 끈다(다른 종류의 고르기는 그대로) */
+export function applyPreset(state, name) {
+  const on = isPreset(state, name);
+  if (name in ONLY) {
+    const list = onlyList(state.only);
+    return { ...state, only: onlyList((on ? list.filter((n) => n !== name) : [...list, name]).join()).join() };
+  }
+  return { ...state, ...(on ? { sort: DEFAULT_STATE.sort, dir: DEFAULT_STATE.dir } : SORT_PRESETS[name]) };
+}
 
 const defaultDir = (sort) => (TEXT[sort] || sort === 'price' ? 'asc' : 'desc');
 
@@ -40,7 +44,7 @@ export function parseQuery(search, { sorts, regions }) {
   if (Object.hasOwn(TYPES, p.get('type') ?? '')) state.type = p.get('type');
   if (p.get('kind') === 'camp') state.kind = 'camp';
   state.q = p.get('q') ?? '';
-  if (Object.hasOwn(ONLY, p.get('only') ?? '')) state.only = p.get('only');
+  state.only = onlyList(p.get('only')).join();
   return state;
 }
 
@@ -75,7 +79,7 @@ export function sortRows(rows, { sort, dir, kind }) {
 
 const squash = (s) => s.replace(/\s+/g, '').toLowerCase();
 export const matches = (row, { region, type, q, only, kind }) =>
-  (!only || ONLY[only](row, KINDS[kind])) && (!region || row.region === region) && (!type || row.type === type) && squash(row.name).includes(squash(q));
+  onlyList(only).every((n) => ONLY[n](row, KINDS[kind])) && (!region || row.region === region) && (!type || row.type === type) && squash(row.name).includes(squash(q));
 
 function init(root) {
   const ctl = root.querySelector('.stats-ctl');
