@@ -57,6 +57,10 @@ export function miscountNote(weeks) {
   return `<p class="note miscount"><b>예약률이 높게 나온 자료입니다.</b> ${parts.join(', ')}이 '완료'로 섞여 계산됐습니다. 칸마다의 원래 값이 남아 있지 않아 다시 계산하지 못했습니다.</p>`;
 }
 
+export const NO_COMPARE = '지난주 자료에 잘못 센 칸이 있어 비교하지 않습니다';
+/** 두 주 가운데 하나라도 틀린 칸이 섞였으면 전주 대비를 내지 않는다(틀린 값과 견주면 한꺼번에 내려간 것처럼 보인다) */
+export const blockedCompare = (prev, snap) => !!(miscounted(prev) || miscounted(snap));
+
 /** ISO 시각 → KST 의 { year, month, day, time:'HH:MM' } */
 export function kst(iso) {
   const k = new Date(Date.parse(iso) + 9 * 3600e3).toISOString();
