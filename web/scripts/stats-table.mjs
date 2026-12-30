@@ -2,7 +2,7 @@
 // 휴양림 전체를 한 표로 그린다. 정렬·거르기는 public/stats.js 가 tr 의 data-* 로 한다.
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o), rating(별점·리뷰 수 열 켜짐) }
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, forestCell, statsNotice, weekendLeftOut, hasRating, bar, REBUILD } from './stats-pages.mjs';
+import { esc, num, kst, forestCell, statsNotice, weekendLeftOut, hasRating, bar, REBUILD, miscountNote } from './stats-pages.mjs';
 import { TYPES, DEFAULT_STATE, sortRows } from '../public/stats.js';
 
 const DAY = 864e5;
@@ -26,7 +26,7 @@ function weeklyChange(weekly) {
     byKind[kind] = map;
   }
   const latestKinds = new Map(latest.forests.map((f) => [f.id, f.kinds]));
-  return { byKind, has: (id, kind) => !!latestKinds.get(id)?.[kind], monday: latest.monday };
+  return { byKind, has: (id, kind) => !!latestKinds.get(id)?.[kind], monday: latest.monday, weeks: [prev, latest] };
 }
 
 /** @returns {{urlPath:string,title:string,description:string,body:string,jsonld:object[]}} */
@@ -121,7 +121,7 @@ export function buildStatsTable(snap, weekly, ctx) {
 <h1>${h1}</h1>
 <p class="lead">기준 시각 ${asOf} · 조회 기간 ${range} 체크인(1박)</p>
 <p>빈자리 찾기는 날짜 조건으로 찾는 화면이고, 이 표는 조건 없이 전체를 비교합니다. ${REBUILD} <a href="#how">산식·한계와 말 풀이</a></p>
-<p class="note">예약률은 받는 칸이 ${MIN_SAMPLE}개 이상일 때만 숫자로 적습니다.${change ? ` 지난주 대비는 주간 리포트 기준(${md(change.monday)} 주와 그 전주)입니다.` : ''}${rating ? ` 네이버 별점·방문자 리뷰 수는 네이버 지도 방문자 리뷰 기준, ${esc(snap.naverAt)} 기준이며 별점은 방문자 리뷰 ${MIN_REVIEWS}건 이상인 곳만 적습니다.` : ''}</p>
+<p class="note">예약률은 받는 칸이 ${MIN_SAMPLE}개 이상일 때만 숫자로 적습니다.${change ? ` 지난주 대비는 주간 리포트 기준(${md(change.monday)} 주와 그 전주)입니다.` : ''}${rating ? ` 네이버 별점·방문자 리뷰 수는 네이버 지도 방문자 리뷰 기준, ${esc(snap.naverAt)} 기준이며 별점은 방문자 리뷰 ${MIN_REVIEWS}건 이상인 곳만 적습니다.` : ''}</p>${change ? miscountNote(change.weeks.map((w, i) => [i ? '지난주 대비에 쓴 최근 주 자료' : '지난주 대비에 쓴 그 전주 자료', w])) : ''}
 <style>${STYLE}</style>
 <div class="stats" data-kind="lodging">
 <div class="stats-ctl" hidden>
