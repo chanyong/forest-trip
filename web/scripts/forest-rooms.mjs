@@ -59,7 +59,7 @@ ${kinds.map((k) => `<h3>${KIND_NAME[k]}</h3>\n${typeTable(k, byKind[k].classes)}
 }
 
 /** 입·퇴실 시각, 최대 숙박, 예약 오픈 안내(policyInfo 결과). 모두 없으면 빈 문자열 */
-export function rulesSection(f, policy) {
+export function rulesSection(f, policy, at = '') {
   const { kinds, byKind } = forestFacts(f);
   const lines = [];
   const times = [f.checkin && `입실 ${esc(f.checkin)}`, f.checkout && `퇴실 ${esc(f.checkout)}`].filter(Boolean);
@@ -71,5 +71,5 @@ export function rulesSection(f, policy) {
   });
   if (stay.length) lines.push(`최대 숙박: ${stay.join(', ')}`);
   if (!lines.length && !policy) return '';
-  return `<h2>예약 규칙</h2>${lines.length ? `\n<ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>` : ''}${policy ? `\n${h3('예약은 언제 열리나요?')}<div class="note">${policy.html}</div>` : ''}`;
+  return `<h2>예약 규칙</h2>${lines.length ? `\n<ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>` : ''}${policy ? `\n${h3('예약은 언제 열리나요?')}<div class="note" data-policy="${esc(JSON.stringify(f.policy))}" data-at="${esc(at)}">${policy.html}</div>` : ''}`;
 }

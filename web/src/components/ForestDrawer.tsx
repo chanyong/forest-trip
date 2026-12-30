@@ -26,7 +26,8 @@ interface Props {
 const fmtMD = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}(${DOW[dow(iso)]})`;
 
 export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleFav, onAlert }: Props) {
-  const policy = useMemo(() => policyInfo(f.policy, status.generatedAt), [f, status.generatedAt]);
+  const [viewedAt] = useState(() => new Date().toISOString()); // 지난 오픈 시각은 다음 회차로(이슈 #87)
+  const policy = useMemo(() => policyInfo(f.policy, status.generatedAt, viewedAt), [f, status.generatedAt, viewedAt]);
   const start = isoOf(status.start);
   const mapBox = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);

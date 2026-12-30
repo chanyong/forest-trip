@@ -36,7 +36,7 @@ GitHub Actions (매시 확인, 하루 여러 번 수집)
 `A` 예약가능 · `1`~`9` 대기(다음 대기 순번) · `F` 완료 · `C` 휴무 · `R` 공사/점검 · `P` 추첨·우선예약 기간 · `.` 기간 밖
 
 숲나들e 응답 매핑: `rsrvtAvail=Y`이고 `rsrvtCnt=0`이면 `A`. 예약이 있고 `wtngCnt < goodsMxmmWtngCnt`이면 대기, 그 밖은 `F`.
-`PRNSL_DAY`는 `C`, `REPAIR`는 `R`, `DRLTS`/`PRIOR`는 `P`, `BEFORE_DATE`/`OVER_DATE`는 `.`.
+`PRNSL_DAY`는 `C`, `REPAIR`는 `R`, `DRLTS`/`WEEKEND_DRLTS`/`PRIOR`는 `P`, `NOTOPEN`/`BEFORE_DATE`/`OVER_DATE`는 `.`. 모르는 값도 `.`(정보 없음)으로 두고 `meta.json` 의 `unknownCodes` 에 센다.
 
 ## 예약률
 

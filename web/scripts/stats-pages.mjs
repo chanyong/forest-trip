@@ -36,6 +36,31 @@ export const num = (n) => Number(n).toLocaleString('en-US');
 export const REBUILD = '이 페이지는 하루 두 번 다시 만듭니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.';
 export const REBUILD_LINE = `<p class="fsub">${REBUILD}</p>`;
 
+// 추첨·아직 열리지 않은 칸이 '완료'로 섞여 들어간 주간 스냅샷(이슈 #86). collector/recount.mjs 가 만든다
+const MISCOUNTED = JSON.parse(fs.readFileSync(path.join(WEB, 'src/lib/miscounted-weeks.json'), 'utf8'));
+
+/** 그 스냅샷에 틀린 칸이 섞였으면 { week, notOpen, lottery }, 아니면 null */
+export function miscounted(snapshot) {
+  const m = MISCOUNTED[snapshot?.week];
+  return m && m.at === snapshot.generatedAt ? { week: snapshot.week, ...m } : null;
+}
+
+/** 틀린 칸이 섞인 주를 쓰는 화면의 안내 한 줄. weeks: [[화면에 쓸 이름, 스냅샷]]. 해당이 없으면 빈 문자열 */
+export function miscountNote(weeks) {
+  const parts = weeks.flatMap(([label, s]) => {
+    const m = miscounted(s);
+    if (!m) return [];
+    const counts = [m.notOpen && `아직 열리지 않은 칸 ${num(m.notOpen)}건`, m.lottery && `추첨 칸 ${num(m.lottery)}건`].filter(Boolean);
+    return [`${label}(${counts.join(', ')})`];
+  });
+  if (!parts.length) return '';
+  return `<p class="note miscount"><b>예약률이 높게 나온 자료입니다.</b> ${parts.join(', ')}이 '완료'로 섞여 계산됐습니다. 칸마다의 원래 값이 남아 있지 않아 다시 계산하지 못했습니다.</p>`;
+}
+
+export const NO_COMPARE = '지난주 자료에 잘못 센 칸이 있어 비교하지 않습니다';
+/** 두 주 가운데 하나라도 틀린 칸이 섞였으면 전주 대비를 내지 않는다(틀린 값과 견주면 한꺼번에 내려간 것처럼 보인다) */
+export const blockedCompare = (prev, snap) => !!(miscounted(prev) || miscounted(snap));
+
 /** ISO 시각 → KST 의 { year, month, day, time:'HH:MM' } */
 export function kst(iso) {
   const k = new Date(Date.parse(iso) + 9 * 3600e3).toISOString();

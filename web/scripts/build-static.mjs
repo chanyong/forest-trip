@@ -68,6 +68,10 @@ const generatedAt = status.generatedAt;
 // 빌드 환경의 ICU 에 따라 toLocaleString 결과가 달라지므로(예: 'PM') 직접 KST 로 만든다
 const kstFmt = (iso) => { const k = new Date(Date.parse(iso) + 9 * 3600e3).toISOString(); return `${+k.slice(5, 7)}/${+k.slice(8, 10)} ${k.slice(11, 16)}`; };
 const kstTime = kstFmt(generatedAt);
+// 보는 시각(이슈 #87): 빌드할 때 한 번 계산해 두고, 휴양림 페이지는 열 때 다시 계산한다. SUPGAJA_NOW 는 시험용
+const NOW = process.env.SUPGAJA_NOW || new Date().toISOString();
+const POLICY_JS = `<script type="module">import{policyInfo}from'/policy.mjs';document.querySelectorAll('[data-policy]').forEach(function(e){var p=policyInfo(JSON.parse(e.dataset.policy),e.dataset.at,new Date().toISOString());if(p)e.innerHTML=p.html})</script>`;
+fs.copyFileSync(path.join(WEB, 'src/lib/policy.mjs'), path.join(DIST, 'policy.mjs'));
 const generatedKST = new Date(Date.parse(generatedAt) + 9 * 3600e3).toISOString().replace('Z', '+09:00').replace(/\.\d+/, '');
 
 // 오늘처럼 모든 객실이 '정보 없음'인 앞쪽 날짜는 건너뛴다(웹 firstDataIdx 와 같은 규칙)
@@ -384,7 +388,7 @@ for (const f of pageForests) {
   const weekendDates = dates.filter((i) => isWeekendStay(addDays(start, i)));
   const recent = (recentByForest.get(f.id) || []).sort((a, b) => b.at.localeCompare(a.at) || a.iso.localeCompare(b.iso));
   const newNow = new Set(recent.filter((c) => c.at === generatedAt).map((c) => `${c.g.kind}:${c.iso}`));
-  const pol = policyInfo(f.policy, generatedAt);
+  const pol = policyInfo(f.policy, generatedAt, NOW);
   const prices = kinds.map((k) => [k, weekendPrice(f, k)]).filter(([, p]) => p != null);
 
   const rows = dates.slice(0, 60).map((i) => {
@@ -426,7 +430,7 @@ ${forestRank(f.id)}
 ${FAV_NOTE}
 ${FAV_JS}
 ${trendSection(HISTORY, f.id, kinds, kindName)}
-${rulesSection(f, pol)}
+${rulesSection(f, pol, generatedAt)}${pol ? POLICY_JS : ''}
 ${recent.length ? `<h2>최근 새로 빈 자리 <span class="fsub">(최근 72시간 안에 예약완료·대기에서 예약가능으로 바뀐 자리, 지금도 비어 있음)</span></h2>
 <ul class="flist">${recent.slice(0, 12).map((c) => `<li data-d="${c.iso}"><b>${mdw(c.iso)}</b> ${esc(c.g.cls)} ${esc(c.g.name)}${c.at === generatedAt ? '<span class="new">NEW</span>' : ''}<div class="fsub">${kstFmt(c.at)} 수집에서 확인</div></li>`).join('')}</ul>` : ''}
 <h2>날짜별 빈자리 <span class="fsub">(체크인 날짜 기준 1박, 빨간 날짜는 주말·연휴 숙박)</span></h2>
