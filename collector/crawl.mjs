@@ -6,6 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { encode, isNewlyOpened } from './encode.mjs';
 import { bookingStats, weekendMask } from './stats.mjs';
 import { writeHistory } from './history.mjs';
 import { recordWeekly } from './weekly.mjs';
@@ -38,29 +39,8 @@ const diffDays = (a, b) =>
   Math.round((Date.UTC(+b.slice(0, 4), +b.slice(4, 6) - 1, +b.slice(6, 8)) -
     Date.UTC(+a.slice(0, 4), +a.slice(4, 6) - 1, +a.slice(6, 8))) / 864e5);
 
-// ---- 상태 인코딩: 날짜당 1글자 ----
-// A 예약가능 · 1~9 대기(다음 대기 순번) · F 완료 · C 휴무 · R 공사/점검 · P 추첨·우선예약 · . 기간 밖/정보 없음
+// 상태 글자 규칙은 encode.mjs
 const unknownCodes = new Map();
-function encode(r) {
-  switch (r.rsrvtAvail) {
-    case 'Y': {
-      if (!r.rsrvtCnt) return 'A';
-      const max = r.goodsMxmmWtngCnt || 0;
-      const w = r.wtngCnt || 0;
-      if (r.wtngPssblYn !== 'N' && w < max) return String(Math.min(9, w + 1));
-      return 'F';
-    }
-    case 'PRNSL_DAY': return 'C';
-    case 'REPAIR': return 'R';
-    case 'DRLTS': // 추첨제 기간
-    case 'PRIOR': return 'P'; // 우선예약 기간
-    case 'BEFORE_DATE':
-    case 'OVER_DATE': return '.';
-    default:
-      unknownCodes.set(r.rsrvtAvail, (unknownCodes.get(r.rsrvtAvail) || 0) + 1);
-      return 'F';
-  }
-}
 const flagsOf = (r) =>
   (r.arcndFclFg === 'Y' ? 'a' : '') + (r.cmDogFclFg === 'Y' ? 'd' : '') + (r.elctyFclFg === 'Y' ? 'e' : '') +
   (r.warmWaterFclFg === 'Y' ? 'w' : '') + (r.dsprsFclFg === 'Y' ? 'h' : '') + (r.vccpFclYn === 'Y' ? 'v' : '');
@@ -146,7 +126,7 @@ async function main() {
           goods.set(r.goodsId, g);
         }
         const idx = diffDays(today, r.useDt);
-        if (idx >= 0 && idx < nDays && r.useDt <= j.last) g.s[idx] = encode(r);
+        if (idx >= 0 && idx < nDays && r.useDt <= j.last) g.s[idx] = encode(r, unknownCodes);
       }
       ok++;
     } catch (e) {
@@ -192,7 +172,7 @@ async function main() {
       const shift = diffDays(prev.start, today);
       for (let i = 0; i < g.s.length; i++) {
         const before = ps[i + shift];
-        if (g.s[i] === 'A' && before && before !== 'A' && before !== '.') {
+        if (isNewlyOpened(before, g.s[i])) {
           newItems.push({ at: generatedAt, forest: f.id, goods: g.id, date: addDays(today, i), from: before });
         }
       }
