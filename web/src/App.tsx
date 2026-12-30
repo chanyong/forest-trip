@@ -333,7 +333,7 @@ export default function App() {
             </div>
             </div>
             <div className="quick" ref={quickRef}>
-              <p>전국 자연휴양림의 빈 객실을 날짜·지역·인원으로 찾습니다</p>
+              <p>전국 휴양림 빈자리를 모은 비공식 안내입니다</p>
               <div className="quick-chips" role="group" aria-label="빠른 조건">
                 {quickChips(filters, base).map((c) => (
                   <button key={c.key} type="button" className="chip" aria-pressed={c.pressed} onClick={() => applyQuick(c.patch)}>{c.label}</button>

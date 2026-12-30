@@ -13,16 +13,20 @@ const hm = (t) => `${t.slice(0, 2)}:${t.slice(2, 4)}`;
 
 /**
  * @param {{cycle?:string, day?:string|null, time?:string|null, weeks?:number|null, lastDay?:string|null}|null|undefined} p
- * @param {string} nowIso 기준 시각(ISO, 보통 수집 시각)
+ * @param {string} dataIso 자료를 받은 시각(ISO). 규칙이 맞는지는 이 시각의 마지막 날로 확인한다
+ * @param {string} [viewIso] 보는 시각. 그 사이 오픈 시각이 지났으면 마지막 날과 다음 오픈을 넘겨서 계산한다(이슈 #87)
  * @returns {{lastDay:string, rule:string|null, next:string|null, text:string, html:string}|null}
  */
-export function policyInfo(p, nowIso) {
-  const last = ymdToIso(p?.lastDay);
+export function policyInfo(p, dataIso, viewIso = dataIso) {
+  let last = ymdToIso(p?.lastDay);
   if (!last) return null;
-  const k = new Date(Date.parse(nowIso) + 9 * 3600e3).toISOString();
+  const kstOf = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString();
+  const k = kstOf(dataIso), v = kstOf(Date.parse(viewIso) > Date.parse(dataIso) ? viewIso : dataIso);
   const today = k.slice(0, 10), nowHM = k.slice(11, 13) + k.slice(14, 16);
   const time = /^\d{4}$/.test(p.time || '') ? p.time : null;
+  const passedAt = (at) => (iso) => { const day = at.slice(0, 10); return iso < day || (iso === day && time != null && at.slice(11, 13) + at.slice(14, 16) >= time); };
   const passed = (iso) => iso < today || (iso === today && time != null && nowHM >= time);
+  const opened = passedAt(v); // 보는 시각 기준
   let rule = null, next = null;
   const d = Number(p.day);
   if (p.cycle === 'WEEK' && d >= 1 && d <= 7 && p.weeks > 0 && time) {
@@ -31,7 +35,9 @@ export function policyInfo(p, nowIso) {
     if (!passed(prev)) prev = addDays(prev, -7);
     if (addDays(prev, p.weeks * 7 - 1) === last) {
       rule = `매주 ${DOW[wd]}요일 ${hm(time)}에 1주일치가 새로 열려 약 ${p.weeks}주 앞까지 예약할 수 있습니다.`;
-      next = `다음 오픈 ${mdw(addDays(prev, 7))} ${hm(time)} → ${mdw(addDays(last, 7))} 체크인까지`;
+      let open = addDays(prev, 7);
+      while (opened(open)) { open = addDays(open, 7); last = addDays(last, 7); }
+      next = `다음 오픈 ${mdw(open)} ${hm(time)} → ${mdw(addDays(last, 7))} 체크인까지`;
     }
   } else if (p.cycle === 'MON' && d >= 1 && d <= 28 && time) {
     let y = +today.slice(0, 4), m = +today.slice(5, 7);
@@ -39,9 +45,14 @@ export function policyInfo(p, nowIso) {
     if (!passed(prev)) { m -= 1; if (!m) { m = 12; y -= 1; } prev = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
     const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1; // 지난 오픈 때 열린 달
     if (monthEnd(ny, nm) === last) {
-      const ny2 = nm === 12 ? ny + 1 : ny, nm2 = nm === 12 ? 1 : nm + 1;
       rule = `매월 ${d}일 ${hm(time)}에 다음 달 예약이 열립니다.`;
-      next = `다음 오픈 ${mdw(`${ny}-${String(nm).padStart(2, '0')}-${String(d).padStart(2, '0')}`)} ${hm(time)} → ${nm2}월 ${+monthEnd(ny2, nm2).slice(8)}일 체크인까지`;
+      // n: 지난 오픈 달(y, m)에서 몇 달 뒤인지. Date.UTC 가 해 넘김을 처리한다
+      const openDay = (n) => new Date(Date.UTC(y, m - 1 + n, d)).toISOString().slice(0, 10);
+      const endOf = (n) => monthEnd(y, m + n);
+      let n = 1;
+      while (opened(openDay(n))) n += 1;
+      last = endOf(n); // 마지막으로 지난 오픈(n-1)이 연 달의 끝
+      next = `다음 오픈 ${mdw(openDay(n))} ${hm(time)} → ${+endOf(n + 1).slice(5, 7)}월 ${+endOf(n + 1).slice(8)}일 체크인까지`;
     }
   }
   const head = `지금은 ${mdw(last)} 체크인까지 예약을 받고 있습니다.`;
