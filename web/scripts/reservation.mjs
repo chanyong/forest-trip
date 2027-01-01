@@ -166,8 +166,8 @@ export function buildReservationGuide(c) {
   const link = (s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`;
   const [[y1, m1], [y2, m2]] = monthsFrom(c.todayISO);
 
-  const calTable = (rows) => `<div><table class="cal"><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody>
-${rows.map((r) => `<tr><td style="white-space:nowrap"><b>${esc(mdw(r.date))}</b></td><td>${r.cells.join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">')}</td></tr>`).join('\n')}
+  const calTable = (rows) => `<div data-d="${rows.at(-1).date}"><table class="cal"><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody>
+${rows.map((r) => `<tr data-d="${r.date}"><td style="white-space:nowrap"><b>${esc(mdw(r.date))}</b></td><td>${r.cells.join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">')}</td></tr>`).join('\n')}
 </tbody></table></div>`;
   // 넓은 화면에서는 두 달을 나란히 놓는다(이슈 #96)
   const calHtml = cal.length ? `<div class="cal-months">${[...new Set(cal.map((r) => r.date.slice(0, 7)))].map((mm) => calTable(cal.filter((r) => r.date.startsWith(mm)))).join('\n')}</div>` : '<p>오늘 이후 이번 달·다음 달에 계산된 일정이 없습니다.</p>';
