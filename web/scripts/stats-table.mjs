@@ -201,6 +201,12 @@ const STYLE = `
 .stats thead button:focus-visible,.stats-wrap:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .stats th[aria-sort="ascending"] button::after{content:"▲"}
 .stats th[aria-sort="descending"] button::after{content:"▼"}
+@media (max-width:900px){
+.stats thead th.n,.stats thead .fsub{white-space:nowrap}
+.stats-count::after{content:" · 표를 옆으로 밀면 더 보입니다 →"}
+.stats-wrap{animation:stats-edge linear;animation-timeline:scroll(self inline)}
+}
+@keyframes stats-edge{0%,96%{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}100%{-webkit-mask-image:none;mask-image:none}}
 `;
 
 /** 만들 페이지, 다른 페이지에 넣을 링크 한 줄, llms.txt 줄. 꺼져 있으면 모두 비어 있다 */

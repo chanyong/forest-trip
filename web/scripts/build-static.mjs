@@ -186,7 +186,10 @@ h2 .fsub{display:inline-block;font-weight:400;letter-spacing:0}
 .trends{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:12px}
 .trend{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .trend figcaption{font-size:.85rem;font-weight:700;margin-bottom:4px}
-.trend svg{width:100%;height:auto;display:block}
+.trend svg{width:100%;max-width:400px;height:auto;display:block}
+@media (min-width:600px){.trend svg text{font-size:12px}}
+@media (max-width:359px){.trend svg text{font-size:15px}}
+a[href^="tel:"]{white-space:nowrap}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-weight:700;font-size:.92rem;line-height:1.3;text-decoration:none;cursor:pointer;font-family:inherit}
 .btn:hover{border-color:var(--brand);background:var(--brand-soft)}
