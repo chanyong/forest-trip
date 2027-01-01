@@ -5,6 +5,12 @@ import { esc, num, median } from './stats-pages.mjs';
 
 const lodging = { kind: '01' };
 const MIN_AREA = 5; // 지역 그래프에 넣는 최소 곳 수(순위의 지역 페이지 기준과 같다)
+/** 이번 주말에 빈자리가 있는 휴양림 수(숙소·야영장, 칸 수 기준 없음). 첫 화면의 큰 숫자와 같은 뜻 */
+export function seats(snapshot, sido) {
+  const list = snapshot.forests.filter((f) => (!sido || f.sido === sido) && Object.keys(f.kinds).length);
+  const count = (kinds) => list.filter((f) => kinds.some((k) => f.kinds[k]?.open[0] > 0)).length;
+  return { n: count(['01', '02']), lodging: count(['01']), of: list.length };
+}
 const medianOf = (items) => (items.length ? median(items.map((r) => r.value)) : null);
 export const pct = (v) => (v == null ? '–' : `${v}%`);
 
@@ -13,13 +19,15 @@ export function summary(snapshot, sido) {
   const of = (metric, extra) => rank(snapshot, { metric, ...lodging, sido, ...extra }).items;
   const weekend = of('weekend');
   const values = weekend.map((r) => r.value);
+  const open = snapshot.weekends.this.length ? of('open') : null;
   return {
     weekend,
     counted: weekend.length,
     we: medianOf(weekend),
     wd: medianOf(of('weekday')),
     full: values.filter((v) => v === 100).length,
-    open: snapshot.weekends.this.length ? of('open') : null,
+    open,
+    seat: open ? { n: open.length, of: weekend.length } : null,
     price: medianOf(of('price', { minSample: 1 })),
   };
 }
@@ -45,19 +53,19 @@ export function band({ lead, split, items }) {
 
 /**
  * 지역 비교: 표이면서 그래프(주말·평일 예약률 가운데 값을 한 눈금 0~100% 위의 두 점으로).
- * @param {{name:string,we:number,wd:number,counted:number,open:object[]|null,price:number|null,href?:{we?:string,wd?:string,price?:string}}[]} rows
+ * @param {{name:string,we:number,wd:number,counted:number,seat:{n:number,of:number}|null,price:number|null,href?:{we?:string,wd?:string,price?:string}}[]} rows
  */
 export function regionChart(rows, { price = false } = {}) {
   const list = rows.filter((r) => r.we != null && r.counted >= MIN_AREA).sort((a, b) => b.we - a.we || a.name.localeCompare(b.name, 'ko'));
   if (!list.length) return '';
-  const hasOpen = list.some((r) => r.open);
+  const hasOpen = list.some((r) => r.seat);
   const link = (href, html) => (href ? `<a href="${href}">${html}</a>` : `<span>${html}</span>`);
   const track = (r) => {
     const [lo, hi] = [Math.min(r.we, r.wd ?? r.we), Math.max(r.we, r.wd ?? r.we)];
     return `<span class="track" aria-hidden="true" title="${esc(r.name)} 주말 ${pct(r.we)} · 평일 ${pct(r.wd)}"><i class="gap" style="left:${lo}%;width:${hi - lo}%"></i>${r.wd == null ? '' : `<i class="wd" style="left:${r.wd}%"></i>`}<i class="we" style="left:${r.we}%"></i></span>`;
   };
   const head = `<thead><tr><th scope="col">지역</th><th scope="col" class="c-track">${vh('그래프')}<span class="axis" aria-hidden="true"><span>0</span><span>50</span><span>100%</span></span></th><th scope="col">주말</th><th scope="col">평일</th>${hasOpen ? '<th scope="col">이번 주말 자리</th>' : ''}${price ? '<th scope="col">주말 1박</th>' : ''}</tr></thead>`;
-  const tr = (r) => `<tr><th scope="row">${link(r.href?.we, esc(r.name))}</th><td class="c-track">${track(r)}</td><td class="c-we">${link(r.href?.we, `<b>${pct(r.we)}</b>`)}</td><td class="c-wd">${link(r.href?.wd, pct(r.wd))}</td>${hasOpen ? `<td class="c-open">${r.open ? `<b>${num(r.open.length)}</b>/${num(r.counted)}곳` : '–'}</td>` : ''}${price ? `<td class="c-price">${r.price == null ? '–' : link(r.href?.price, `${num(r.price)}원`)}</td>` : ''}</tr>`;
+  const tr = (r) => `<tr><th scope="row">${link(r.href?.we, esc(r.name))}</th><td class="c-track">${track(r)}</td><td class="c-we">${link(r.href?.we, `<b>${pct(r.we)}</b>`)}</td><td class="c-wd">${link(r.href?.wd, pct(r.wd))}</td>${hasOpen ? `<td class="c-open">${r.seat ? `<b>${num(r.seat.n)}</b>/${num(r.seat.of)}곳` : '–'}</td>` : ''}${price ? `<td class="c-price">${r.price == null ? '–' : link(r.href?.price, `${num(r.price)}원`)}</td>` : ''}</tr>`;
   return `<p class="legend" aria-hidden="true"><span class="k-we">주말</span><span class="k-wd">평일</span><span>지역 안 휴양림의 가운데 값(${MIN_AREA}곳 이상인 지역)</span></p>
 <table class="rchart">${head}<tbody>
 ${list.map(tr).join('\n')}
@@ -148,6 +156,9 @@ export const DASH_CSS = `
 .points.big .point,.points.big .point .k,.points.big .point .s,.points.big .point .v{color:var(--on-band)}
 .points.big a.point:focus-visible{outline-color:var(--on-band)}
 .stbl .fsub>a:only-child[href^="/?forest="]{border:0;background:none;padding:0;color:var(--brand);font-weight:400;text-decoration:underline}
+.ranks.prices li{grid-template-columns:1.8em minmax(0,1fr) auto 8em}
+.ranks.prices li>span:last-child{font-size:.85rem;color:var(--ink-2);text-align:right}
+@media (max-width:760px){.ranks.prices li{grid-template-columns:1.6em minmax(0,1fr) auto}.ranks.prices li>span:last-child{grid-column:2/-1;text-align:right;padding-bottom:6px;margin-top:-12px}}
 .dsec{border-bottom:1px solid var(--line)}
 .dsec>summary{display:flex;align-items:center;gap:8px;min-height:52px;cursor:pointer;font-size:1.02rem;font-weight:700;list-style:none}
 .dsec>summary::-webkit-details-marker{display:none}
