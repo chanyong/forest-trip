@@ -2,6 +2,7 @@
 // ctx: { site, regions: [{code,name}], hasPage(id), alertAttr(o), rating(별점 구역 켜짐) }
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
 import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, miscounted, miscountNote, NO_COMPARE, blockedCompare, UNOFFICIAL } from './stats-pages.mjs';
+import { band, regionChart, histogram, summary as sumOf } from './dash.mjs';
 
 const DAY = 864e5;
 const addDays = (iso, n) => new Date(Date.parse(iso) + n * DAY).toISOString().slice(0, 10);
@@ -98,9 +99,8 @@ ${table(rank(snap, { metric: 'fresh' }).items, '새로 빈 자리', (r) => `${nu
 
   // 전주 대비. 바로 한 주 전 스냅샷이 있을 때만
   const moved = { up: [], down: [] };
-  if (isPrevWeek(snap, prev) && blockedCompare(prev, snap)) {
-    add('change', '전주 대비 주말 예약률 변화', `<p class="note">${NO_COMPARE}.</p>`);
-  } else if (isPrevWeek(snap, prev)) {
+  const blockedWeek = isPrevWeek(snap, prev) && blockedCompare(prev, snap);
+  if (isPrevWeek(snap, prev) && !blockedWeek) {
     for (const metric of ['up', 'down']) moved[metric] = rank(snap, { metric, ...lodging, prev }).items;
     const max = Math.max(1, ...[...moved.up, ...moved.down].map((r) => Math.abs(r.value)));
     const change = (metric) => table(moved[metric], '전주 대비', (r) => `<span class="delta-${metric}">${signed(r.value)}</span>${bar((Math.abs(r.value) / max) * 100, metric)}<div class="fsub">${r.from}% → ${r.to}%</div>`, { top: 5, max: 10 });
@@ -128,12 +128,35 @@ ${table(rated, '별점', (r) => r.value.toFixed(2), undefined, '방문자 리뷰
     moved.up[0] && card('#sec-change', ' up', '예약률이 가장 많이 오른 곳', signed(moved.up[0].value), `${esc(moved.up[0].name)} · ${moved.up[0].from}% → ${moved.up[0].to}%`),
     moved.down[0] && card('#sec-change', ' down', '예약률이 가장 많이 내린 곳', signed(moved.down[0].value), `${esc(moved.down[0].name)} · ${moved.down[0].from}% → ${moved.down[0].to}%`),
   ].filter(Boolean);
-  const pointsHtml = points.length ? `<section data-sec="points">\n<div class="points">${points.join('')}</div>\n</section>` : '';
+  const pointsHtml = points.length ? `<section data-sec="points">\n<div class="points big">${points.join('')}</div>\n</section>` : '';
 
-  // 갈 수 있는 곳 → 오른 곳·내린 곳 → 순위(꽉 찬 곳은 뒤)
-  const grid = (keys) => { const list = keys.map((k) => sections[k]).filter(Boolean); return `<div class="sgrid n${list.length}">\n${list.join('\n')}\n</div>`; };
-  const body_ = [grid(['open', 'fresh', 'price']), sections.change, grid(['weekend', 'weekday', 'camp', 'rating']), sections.region]
-    .filter(Boolean).join('\n');
+  // 요약 → 지역 비교 → 이번 주말 자리 있는 곳(→ 전주 대비) → 접어 둔 상세 표
+  const areas = ctx.regions.map((g) => ({ name: g.name, ...sumOf(snap, g.code) }));
+  const chart = regionChart(areas);
+  const dist = histogram(weekend.items.map((r) => r.value));
+  const compare = chart ? `<section data-sec="compare">
+<div class="dcols wide-left">
+<div>
+<h2>지역별 주말·평일 예약률</h2>
+${chart}
+</div>
+<div>
+<h2>주말 예약률 분포</h2>
+${dist}
+<p class="histnote">가로는 주말 예약률(%), 세로는 휴양림 수입니다. 주황은 100%인 곳입니다.</p>
+</div>
+</div>
+</section>` : '';
+  const folded = (key) => {
+    if (!sections[key]) return '';
+    const title = sections[key].match(/<h2 id="[^"]*">([\s\S]*?)<\/h2>/)[1];
+    return `<details class="dsec"><summary>${title}</summary>\n${sections[key].replace(/<h2 id="([^"]*)">/, '<h2 class="vh" id="$1">')}\n</details>`;
+  };
+  const detail = ['weekend', 'weekday', 'region', 'fresh', 'price', 'camp', 'rating'];
+  // 'region'(지역별 상위 3)은 상세 표의 마지막에 둔다
+  const order = [...detail.filter((k) => k !== 'region'), 'region'];
+  const folds = order.map(folded).filter(Boolean).join('\n');
+  const body_ = [compare, sections.open, sections.change, folds && `<h2>상세 표</h2>\n${folds}`].filter(Boolean).join('\n');
 
   const weekLink = (s, label) => `<a class="btn" href="${urlOf(s)}">${label}</a>`;
   const weekNav = [prev && weekLink(prev, `← ${weekName(prev.monday)}`), next && weekLink(next, `${weekName(next.monday)} →`)].filter(Boolean);
@@ -150,7 +173,7 @@ ${table(rated, '별점', (r) => r.value.toFixed(2), undefined, '방문자 리뷰
 <p class="meta-line">기준 시각 ${asOf} · 조회 기간 ${range} 체크인(1박) · ${UNOFFICIAL}</p>${miscountNote([['이 주 자료', snap]])}${weekNav.length ? `\n<p class="weeknav">${weekNav.join('')}</p>` : ''}
 ${pointsHtml}
 ${body_}
-${statsNotice({ asOf, leftOut: weekendLeftOut(snap), extra: `<p>${summary} 아래 값은 기준 시각의 것으로 고정돼 있습니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.</p>` })}
+${statsNotice({ asOf, leftOut: weekendLeftOut(snap), extra: `${blockedWeek ? `<p>전주 대비: ${NO_COMPARE}.</p>\n` : ''}<p>${summary} 아래 값은 기준 시각의 것으로 고정돼 있습니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.</p>` })}
 <div class="actions">
   <button type="button" class="btn alert" data-alert="${ctx.alertAttr({ label: '전국 휴양림 주말 빈자리', filters: [{ key: 'weekend', op: 'eq', value: true }] })}">🔔 빈자리 알림 받기</button>
   <a class="btn" href="/weekly/">지난 리포트</a>
@@ -183,6 +206,19 @@ export function buildWeeklyPages({ enabled, snapshots, ctx }) {
   const reports = snapshots.map((s, i) => ({ ...buildWeeklyReport(s, snapshots[i - 1], ctx, snapshots[i + 1]), mc: medianChange(s, snapshots[i - 1]), asOf: asOfOf(s), bad: !!miscounted(s), freq: 'yearly', pri: '0.4' })).reverse();
   const [latest] = reports;
   Object.assign(latest, { freq: 'weekly', pri: '0.6' });
+  const snap = snapshots.at(-1);
+  const all = sumOf(snap);
+  const dates = snap.weekends.this.map(md).join('·');
+  const areas = ctx.regions.map((g) => ({ name: g.name, ...sumOf(snap, g.code) }));
+  const chart = regionChart(areas);
+  const head = all.counted ? band({
+    lead: all.open ? { label: `${dates} 주말에 자리가 남은 숙소`, value: `${num(all.open.length)}곳`, sub: `받는 칸 ${MIN_SAMPLE}개 이상인 ${num(all.counted)}곳 가운데` } : null,
+    split: all.open ? { on: all.open.length, off: all.counted - all.open.length, onLabel: '자리 있음', offLabel: '남은 자리 없음' } : null,
+    items: [
+      { label: '전국 주말 예약률', value: `${all.we}%`, sub: '휴양림 가운데 값' },
+      { label: '전국 평일 예약률', value: all.wd == null ? '–' : `${all.wd}%`, sub: '휴양림 가운데 값' },
+    ],
+  }) : '';
   const list = {
     urlPath: '/weekly/',
     title: '자연휴양림 주간 예약률 리포트 · 숲가자',
@@ -192,9 +228,20 @@ export function buildWeeklyPages({ enabled, snapshots, ctx }) {
     body: `<p class="crumb"><a href="/">홈</a> › 주간 리포트</p>
 <h1>자연휴양림 주간 예약률 리포트</h1>
 <p class="meta-line">최신 자료 기준 ${latest.asOf} · ${UNOFFICIAL}</p>
+<div class="wgrid">
+<div>
+<h2>${weekName(snap.monday)} 요약</h2>${miscountNote([['이 주 자료', snap]])}
+${head}
+${chart ? `<h3>지역별 주말·평일 예약률</h3>\n${chart}` : ''}
+<p><a class="btn" href="${latest.urlPath}">${weekName(snap.monday)} 전체 보기</a></p>
+</div>
+<aside>
+<h2>회차 목록</h2>
 <ul class="weeks">
 ${reports.map((r) => `<li><a href="${r.urlPath}">${r.h1}</a> <span class="fsub">${r.asOf}${r.bad ? ' · 예약률이 높게 나온 자료' : ''}</span>${r.mc.now == null ? '' : `<span class="v">${r.mc.now}%</span><span class="fsub">주말 예약률 가운데 값${r.mc.diff == null ? (r.mc.blocked ? ` · ${NO_COMPARE}` : '') : ` · 지난주 대비 ${signed(r.mc.diff)}`}</span>${bar(r.mc.now)}`}</li>`).join('\n')}
 </ul>
+</aside>
+</div>
 <details class="basisbox"><summary>자료 기준</summary>
 <p>그 주에 처음 수집한 예약 현황으로 만듭니다. 최신 주가 위에 있습니다.</p>
 </details>`,

@@ -246,12 +246,15 @@ const STYLE = `
 @media (max-width:640px){
 .stats-ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .stats-ctl select,.stats-ctl input,.stats-ctl .q input{flex:1;width:100%;font-size:1rem}
-.stats-ctl .presets{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;margin:0;padding:3px;scrollbar-width:none}
-.presets .btn{flex:none}
+.stats-ctl .presets{grid-column:1/-1;flex-wrap:wrap;margin:0;padding:3px}
+.presets .btn{flex:none;padding:0 10px;font-size:.8rem}
 .stats table,.stats tbody{display:block}
 .stats thead{display:block;position:sticky;top:0;z-index:3}
-.stats thead tr{display:flex;background:var(--surface-2);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
-.stats thead th{position:static;display:none;height:auto;padding:0 2px;flex:1;text-align:center;border:0}
+.stats thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:var(--surface-2);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
+.stats thead tr::before{content:"정렬" / "";font-size:.75rem;color:var(--ink-3)}
+.stats thead th{position:static;display:none;height:auto;padding:0;flex:none;text-align:center;border:0;background:none}
+.stats thead th button{width:auto;padding:0 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface)}
+.stats thead th[aria-sort] button{border-color:var(--brand);color:var(--brand);font-weight:700}
 .stats thead th[data-col="name"],.stats thead th[data-col="weekend"],.stats thead th[data-col="price"],.stats thead th[data-col="open"]{display:block}
 .stats thead .fsub{display:none}
 .stats thead th[aria-sort] button:has(.fsub)::after{content:" ▼" / ""}

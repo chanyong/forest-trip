@@ -2,8 +2,9 @@
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o) }
 import fs from 'node:fs';
 import { tagLinks } from './site-shell.mjs';
-import { rank, MIN_REVIEWS } from '../src/lib/rank.mjs';
+import { rank, MIN_REVIEWS, MIN_SAMPLE } from '../src/lib/rank.mjs';
 import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, REBUILD, UNOFFICIAL } from './stats-pages.mjs';
+import { band, regionChart, histogram, summary as sumOf, seats } from './dash.mjs';
 
 const MIN_REGION = 5; // 지역 페이지를 만드는 최소 곳 수
 export const MIN_CAMP = 10; // 야영장 표를 덧붙이는 최소 곳 수
@@ -64,6 +65,7 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
   const end = new Date(Date.parse(snapshot.start) + (snapshot.days - 1) * 864e5).toISOString().slice(0, 10);
   const lead = `기준 시각 ${asOf} · 조회 기간 ${snapshot.start} ~ ${end} 체크인(1박)`;
   const name = (r) => forestCell(r, ctx.hasPage);
+  const fullSet = (list) => `<ul class="fullset">${list.map((r) => `<li><a href="${ctx.hasPage(r.id) ? '/forest/' : '/?forest='}${encodeURIComponent(r.id)}">${esc(r.name)}</a></li>`).join('')}</ul>`;
   // 비교표(/stats/)로 가는 링크는 전국 쪽에만
   const statsLink = ctx.statsPath ? `<p class="note"><a href="${ctx.statsPath}">전체 비교표 보기</a></p>` : '';
 
@@ -111,9 +113,22 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
   };
 
   // 순위 페이지 하나(전국·지역·별점 공통)
-  const rankPage = ({ urlPath, trail, heading, place, region, summary, note, items, columns, camp, topicNav, areaNav, subject = '숙소' }) => {
+  const rankPage = ({ urlPath, trail, heading, place, region, summary, note, items, columns, camp, topicNav, areaNav, tiles, dist = null, subject = '숙소' }) => {
     const h1 = `${place} 자연휴양림 ${heading}`;
     const main = table(items, columns, !region);
+    // 비율 순위에서 100%가 여럿이면 곳 이름만 묶어 먼저 보여 준다. 표는 접어 두고 그다음 순위부터 펼친다
+    const full = dist ? main.rows.filter((r) => r.value === 100) : [];
+    let mainHtml = main.html;
+    if (full.length >= 2) {
+      const tableOf = (rows, fold) => rankTable({ rows, valueHead: columns.head, value: columns.value, name, fold });
+      const note_ = main.rows.length < items.length ? `<p class="fsub">${num(items.length)}곳 가운데 ${NATION_TOP}위까지 보여 줍니다.</p>\n` : '';
+      const rest = main.rows.slice(full.length);
+      mainHtml = `${note_}<h3>${dist.name.replace(' 예약률', '')} 예약이 모두 찬 곳 ${num(full.length)}곳</h3>
+${fullSet(full.slice(0, 12))}
+<details class="more"><summary>100% ${num(full.length)}곳 표로 보기</summary>
+${tableOf(full, full.length)}
+</details>${rest.length ? `\n<h3>그다음 순위</h3>\n${tableOf(rest, 10)}` : ''}`;
+    }
     const crumb = crumbs(trail);
     const vacancy = region ? `/vacancy/${region.slug}/` : '/vacancy/all/this-weekend/';
     const sido = region && snapshot.forests.find((f) => f.sido === region.code)?.sidoName;
@@ -133,10 +148,11 @@ export function buildRankPages({ enabled, rating, snapshot, ctx, weeklyHtml = ''
 <p class="meta-line">${lead} · ${UNOFFICIAL}</p>
 ${chips('주제', topicNav, urlPath)}
 ${areaNav.length > 1 ? chips('지역', areaNav, urlPath) : ''}
+${band({ items: tiles })}${dist ? `\n<h2>${esc(place)} ${dist.name} 분포</h2>\n${histogram(dist.values, dist.name)}\n<p class="histnote">가로는 ${dist.name}(%), 세로는 휴양림 수입니다. 주황은 100%인 곳입니다.</p>` : ''}
 <div class="sgrid${camp ? ' n2' : ''}">
 <section data-sec="lodging">
 <h2>${esc(place)} ${subject}</h2>
-${main.html}
+${mainHtml}
 </section>
 ${camp ? `<section data-sec="camp">\n<h2>${esc(camp.heading)}</h2>\n${table(camp.items, columns, true).html}\n</section>\n` : ''}</div>
 <p class="note"><a href="${vacancy}">${region ? esc(region.name) : '이번 주말 전국'} 휴양림 빈자리 보기</a></p>
@@ -157,6 +173,16 @@ ${statsNotice({ asOf, leftOut: weekendLeftOut(snapshot, region?.code), extra: `<
   };
 
   const root = { name: '순위', path: '/rank/' };
+  // 맨 위 숫자 칸. 값은 순위 결과에서 센 것
+  const tilesOf = (items, show) => {
+    const values = items.map((r) => r.value);
+    return [
+      { label: '순위에 든 곳', value: `${num(items.length)}곳` },
+      { label: '가운데 값', value: show(median(values)) },
+      { label: '가장 높은 값', value: show(Math.max(...values)) },
+      { label: '가장 낮은 값', value: show(Math.min(...values)) },
+    ];
+  };
   const topicPage = ({ topic, region, items }) => {
     const place = region ? region.name : '전국';
     const trail = [root, { name: topic.name, path: pathOf(topic.slug) }, ...(region ? [{ name: region.name, path: pathOf(topic.slug, region) }] : [])];
@@ -165,6 +191,8 @@ ${statsNotice({ asOf, leftOut: weekendLeftOut(snapshot, region?.code), extra: `<
       urlPath: pathOf(topic.slug, region), trail, heading: topic.heading, place, region, items,
       summary: summaryOf(topic, place, items), note: topic.note,
       columns: { head: topic.head || topic.name, value: topic.valueOf },
+      tiles: tilesOf(items, topic.unit),
+      dist: topic.slug === 'price' ? null : { name: topic.name, values: items.map((r) => r.value) },
       camp: camps.length >= MIN_CAMP ? { heading: topic.campHeading, items: camps } : null,
       topicNav: topicLinks(region), areaNav: regionLinks(topic),
     });
@@ -181,16 +209,70 @@ ${statsNotice({ asOf, leftOut: weekendLeftOut(snapshot, region?.code), extra: `<
       summary: `방문자 리뷰 ${MIN_REVIEWS}건 이상인 ${num(rated.length)}곳의 별점 가운데 값은 ${two(median(stars))}입니다. 가장 높은 곳은 ${edge(rated, Math.max(...stars), two)}이고, 가장 낮은 곳은 ${edge(rated, Math.min(...stars), two)}입니다.`,
       note: `네이버 지도 방문자 리뷰 기준 · ${esc(snapshot.naverAt)} 기준 · 방문자 리뷰 ${MIN_REVIEWS}건 이상인 ${num(rated.length)}곳 안에서 별점이 높은 순서입니다. 숙소·야영장을 나누지 않은 휴양림 전체의 값입니다.`,
       columns: { head: '별점', value: (r) => two(r.value), sampleHead: '방문자 리뷰 수' },
-      topicNav: nationLinks, areaNav: [],
+      topicNav: nationLinks, areaNav: [], tiles: tilesOf(rated, two),
     }));
   }
 
-  // 목록 화면의 주제별 상위 5곳 미리 보기
-  const preview = (heading, path, items, show, percent) => `<section class="rcard">
-<h2>${esc(heading)}</h2>
-<ol>${items.slice(0, 5).map((r) => `<li><span>${r.rank}</span>${ctx.hasPage(r.id) ? `<a href="/forest/${encodeURIComponent(r.id)}">${esc(r.name)}</a>` : `<a href="/?forest=${encodeURIComponent(r.id)}">${esc(r.name)}</a>`}<b>${show(r)}</b>${percent ? bar(percent(r)) : ''}</li>`).join('')}</ol>
-<a class="btn" href="${path}">전국 순위 전체 보기</a>
-</section>`;
+  // 목록 화면: 이번 주말 요약 → 지역 비교 → 남은 자리·분포 → 예약이 모두 찬 곳 → 요금·별점
+  const all = sumOf(snapshot);
+  const openRows = all.open ? [...all.open].sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'ko')) : [];
+  const weekendDates = snapshot.weekends.this.map((d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`).join('·');
+  const areas = ctx.regions.filter((g) => regions.some((x) => x.region === g)).map((g) => {
+    const href = Object.fromEntries(regions.filter((x) => x.region === g).map((x) => [{ weekend: 'we', weekday: 'wd', price: 'price' }[x.topic.slug], pathOf(x.topic.slug, g)]));
+    const sum = sumOf(snapshot, g.code);
+    return { name: g.name, ...sum, seat: sum.seat && seats(snapshot, g.code), href };
+  });
+  const busiest = areas.filter((a) => a.we != null).sort((a, b) => b.we - a.we)[0];
+  const has = (slug) => nations.some((x) => x.topic.slug === slug);
+  const itemsOf = (slug) => nations.find((x) => x.topic.slug === slug)?.items || [];
+  const forestLink = (r) => (ctx.hasPage(r.id) ? `<a href="/forest/${encodeURIComponent(r.id)}">${esc(r.name)}</a>` : `<a href="/?forest=${encodeURIComponent(r.id)}">${esc(r.name)}</a>`);
+  const ranks = (rows, graph, show) => `<ol class="ranks">${rows.map((r) => `<li><span>${r.rank}</span>${forestLink(r)}${graph(r)}<b>${show(r)}</b></li>`).join('')}</ol>`;
+  const allLink = (slug, label) => (has(slug) || slug === 'rating' ? `<a class="dmore" href="${pathOf(slug)}">${label}</a>` : '');
+  const fullBlock = (slug, label) => {
+    const items = itemsOf(slug);
+    if (!items.length) return '';
+    const full = items.filter((r) => r.value === 100);
+    const next = (full.length >= 2 ? items.filter((r) => r.value < 100) : items).slice(0, 5);
+    const first = full.length >= 2
+      ? `<h2>${label} 예약이 모두 찬 곳 ${num(full.length)}곳</h2>\n${fullSet(full.slice(0, 8))}${full.length > 8 ? `\n<details class="more"><summary>나머지 ${num(full.length - 8)}곳 펼치기</summary>\n${fullSet(full.slice(8))}\n</details>` : ''}\n<h3>그다음 높은 곳</h3>`
+      : `<h2>${label} 예약률이 높은 곳</h2>`;
+    return `<section>\n${first}\n${ranks(next, (r) => bar(r.value), (r) => pct(r.value))}\n${allLink(slug, `${label} 예약률 전국 순위 전체 보기`)}\n</section>`;
+  };
+  const maxOpen = openRows[0]?.open || 1;
+  const openHtml = openRows.length ? `<section>
+<h2>이번 주말 객실이 많이 남은 곳</h2>
+<p class="histnote">숙소만, 받는 칸 ${MIN_SAMPLE}개 이상인 곳입니다.</p>
+${ranks(openRows.slice(0, 8).map((r, i) => ({ ...r, rank: i + 1 })), (r) => bar((r.open / maxOpen) * 100), (r) => `${num(r.open)}건`)}
+<a class="dmore" href="/vacancy/all/this-weekend/">이번 주말 전국 빈자리 보기</a>
+</section>` : '';
+  const distHtml = all.counted ? `<section>
+<h2>주말 예약률 분포</h2>
+${histogram(all.weekend.map((r) => r.value))}
+<p class="histnote">가로는 주말 예약률(%), 세로는 휴양림 수입니다. 주황은 100%인 곳입니다.</p>
+</section>` : '';
+  const priceRows = itemsOf('price').slice(0, 5);
+  const priceHtml = priceRows.length ? `<section>
+<h2>주말 1박 요금 낮은 순</h2>
+<ol class="ranks prices">${priceRows.map((r) => `<li><span>${r.rank}</span>${forestLink(r)}<b>평균 ${won(r.value)}</b><span>최저 ${won(r.min)}</span></li>`).join('')}</ol>
+${allLink('price', '요금 전국 순위 전체 보기')}
+</section>` : '';
+  const ratedHtml = rated.length ? `<section>
+<h2>네이버 별점 순위</h2>
+${ranks(rated.slice(0, 5), (r) => `<span class="dot" aria-hidden="true" title="4.0~5.0 눈금"><i style="left:${Math.max(0, Math.min(100, (r.value - 4) * 100))}%"></i></span>`, (r) => r.value.toFixed(2))}
+<p class="histnote">점의 눈금은 4.0~5.0입니다.</p>
+${allLink('rating', '별점 전국 순위 전체 보기')}
+</section>` : '';
+  const seat = all.open ? seats(snapshot) : null;
+  const head = all.counted ? band({
+    lead: seat ? { label: `이번 주말(${weekendDates}) 빈자리가 있는 휴양림`, value: `${num(seat.n)}곳`, sub: `숙소만 ${num(seat.lodging)}곳, 야영장까지 ${num(seat.n)}곳` } : null,
+    split: seat ? { on: seat.n, off: seat.of - seat.n, onLabel: '자리 있음', offLabel: '남은 자리 없음' } : null,
+    items: [
+      { label: '전국 주말 예약률', value: pct(all.we), sub: '숙소, 휴양림 가운데 값', href: has('weekend') ? pathOf('weekend') : null },
+      { label: '전국 평일 예약률', value: pct(all.wd), sub: '숙소, 휴양림 가운데 값', href: has('weekday') ? pathOf('weekday') : null },
+      { label: '주말 예약이 모두 찬 곳', value: `${num(all.full)}곳`, sub: '숙소 예약률 100%' },
+      ...(busiest ? [{ label: '주말 예약률이 가장 높은 지역', value: esc(busiest.name), sub: `가운데 값 ${pct(busiest.we)}`, href: busiest.href.we }] : []),
+    ],
+  }) : '';
 
   const indexCrumb = crumbs([root]);
   pages.unshift({
@@ -202,17 +284,26 @@ ${statsNotice({ asOf, leftOut: weekendLeftOut(snapshot, region?.code), extra: `<
     body: `${indexCrumb.html}
 <h1>자연휴양림 순위</h1>
 <p class="meta-line">${lead} · ${UNOFFICIAL}</p>
-<div class="rcards">
-${nations.map(({ topic, items }) => preview(topic.heading, pathOf(topic.slug), items, (r) => (topic.slug === 'price' ? won(r.value) : pct(r.value)), topic.slug === 'price' ? null : (r) => r.value)).join('\n')}
-${rated.length ? preview('네이버 별점 순위', pathOf('rating'), rated, (r) => r.value.toFixed(2), null) : ''}
-</div>${regions.length ? `\n<h2>지역별로 보기</h2>
-<ul class="rgrid">
-${ctx.regions.filter((g) => regions.some((x) => x.region === g)).map((g) => `<li><b>${esc(g.name)}</b>${chips(`${g.name} 순위`, regions.filter((x) => x.region === g).map((x) => ({ path: pathOf(x.topic.slug, g), label: x.topic.name })))}</li>`).join('\n')}
-</ul>` : ''}
+${head}
+${areas.length ? `<h2>지역별 주말·평일 예약률</h2>\n${regionChart(areas, { price: true })}` : ''}
+<div class="dcols">
+${openHtml}
+${distHtml}
+</div>
+<div class="dcols">
+${fullBlock('weekend', '주말')}
+${fullBlock('weekday', '평일')}
+</div>
+<div class="dcols">
+${priceHtml}
+${ratedHtml}
+</div>
 ${statsLink}
 ${weeklyHtml}
 <details class="basisbox"><summary>자료 기준</summary>
-<p>숲나들e 예약현황을 숲가자가 집계한 값입니다. ${REBUILD} 지역은 기준을 채운 휴양림이 ${MIN_REGION}곳 이상인 곳만 따로 보여 줍니다.</p>${rated.length ? `\n<p>네이버 별점은 네이버 지도 방문자 리뷰 기준(${esc(snapshot.naverAt)}), 방문자 리뷰 ${MIN_REVIEWS}건 이상인 곳만입니다.</p>` : ''}
+<p>숲나들e 예약현황을 숲가자가 집계한 값입니다. ${REBUILD} 지역은 기준을 채운 휴양림이 ${MIN_REGION}곳 이상인 곳만 따로 보여 줍니다.</p>
+<p>맨 위와 지역 표의 '이번 주말 자리'는 첫 화면과 같이 숙소·야영장에 예약가능 칸이 하나라도 있는 휴양림 수입니다(칸 수 기준 없음). 비교표의 '이번 주말 자리 있음'은 고른 시설(처음은 숙소)만 셉니다.
+예약률 숫자는 받는 칸이 ${MIN_SAMPLE}개 이상인 숙소만 셉니다. 지역 값은 그 지역 휴양림 값의 가운데 값이고, 지역 요금은 객실 평균 요금의 가운데 값입니다.</p>${rated.length ? `\n<p>네이버 별점은 네이버 지도 방문자 리뷰 기준(${esc(snapshot.naverAt)}), 방문자 리뷰 ${MIN_REVIEWS}건 이상인 곳만입니다.</p>` : ''}
 </details>`,
     jsonld: [indexCrumb.jsonld],
   });
