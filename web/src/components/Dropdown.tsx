@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { focusLeft } from '../lib/dd-focus.mjs';
 
 interface Option<T extends string> { value: T; label: string }
 
@@ -29,20 +30,19 @@ export function MultiSelect<T extends string>({ label, options, value, onChange,
     if (!open) return;
     const outside = (e: MouseEvent | TouchEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); btn.current?.focus(); } };
-    // 키보드로 목록 밖으로 나가면 닫는다
-    const blur = (e: FocusEvent) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) setOpen(false); };
-    const el = box.current;
+    // 키보드로 목록 밖으로 나가면 닫는다. 초점이 어디로 '갔는지'를 문서에서 본다
+    const leave = (e: FocusEvent) => { if (focusLeft(box.current!, e.target as Node)) setOpen(false); };
     document.addEventListener('mousedown', outside);
     document.addEventListener('touchstart', outside);
     document.addEventListener('keydown', esc);
-    el?.addEventListener('focusout', blur);
+    document.addEventListener('focusin', leave);
     // 열리면 첫 항목으로 초점 이동
-    el?.querySelector<HTMLInputElement>('.dd-pop input')?.focus();
+    box.current?.querySelector<HTMLInputElement>('.dd-pop input')?.focus();
     return () => {
       document.removeEventListener('mousedown', outside);
       document.removeEventListener('touchstart', outside);
       document.removeEventListener('keydown', esc);
-      el?.removeEventListener('focusout', blur);
+      document.removeEventListener('focusin', leave);
     };
   }, [open]);
 
