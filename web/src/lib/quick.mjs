@@ -36,7 +36,7 @@ export const changesFilters = (f, patch) => Object.entries(patch).some(([k, v]) 
 
 /** 통계 페이지 링크. config 는 stats-pages.json. 꺼져 있으면 비운다 */
 export const statsLinks = (config) => (config.enabled === true
-  ? [{ href: '/rank/', label: '휴양림 순위' }, { href: '/stats/', label: '비교표' }]
+  ? [{ href: '/rank/', label: '예약률 통계' }] // 주간 리포트·순위·비교표는 그 안의 탭 셋(이슈 #96)
   : []);
 
 /** 지도 목록의 '주말 예약률 높은 순'. 예약률이 없는 곳은 맨 아래, 같으면 빈자리 많은 순 */

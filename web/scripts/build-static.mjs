@@ -164,7 +164,7 @@ const networkBand = `<div class="netwrap"><nav class="netband" aria-label="운�
   .map((s) => `<li><a href="${esc(s.href)}" target="_blank" rel="noopener"><span class="nb-i" aria-hidden="true">${s.icon}</span><span class="nb-t"><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></span></a></li>`)
   .join('')}</ul></div></nav></div>`;
 const CSS = `${SHELL_CSS}
-main{max-width:900px;margin:0 auto;padding:20px 16px 56px}
+main{max-width:var(--page-w);margin:0 auto;padding:20px var(--page-pad) 56px}
 .crumb{font-size:.82rem;color:var(--ink-3);margin:0 0 8px}
 .crumb a{display:inline-block;padding:3px 0;color:var(--ink-3);text-decoration-color:transparent}
 .crumb a:hover,.crumb a:focus-visible{color:var(--brand);text-decoration-color:currentColor}
@@ -239,7 +239,7 @@ ul.flist li:has(>a):hover{border-color:var(--brand)}
 .chips a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink-2);font-size:.85rem;font-weight:600;text-decoration:none}
 .chips a:hover{border-color:var(--brand);color:var(--brand)}
 .chips a[aria-current]{background:#1f5f3f;border-color:#1f5f3f;color:#fff}
-.netwrap{max-width:900px;margin:32px auto 24px;padding:0 16px}
+.netwrap{max-width:var(--page-w);margin:32px auto 24px;padding:0 var(--page-pad)}
 .netband { margin: 0; padding: 24px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: 14px; word-break: keep-all; overflow-wrap: break-word; }
 .netband-in { padding: 0 16px; }
 .netband h2 { margin: 0 0 16px; font-size: 18px; font-weight: 700; line-height: 1.4; color: var(--ink); }
@@ -255,8 +255,20 @@ ul.flist li:has(>a):hover{border-color:var(--brand)}
 @media (min-width: 640px) { .netband ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .netband ul { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .netband ul a { transition: none; } .netband ul a:hover { transform: none; } }
-@media (max-width: 480px) { .netwrap { padding: 0; } .netband { border-left-width: 0; border-right-width: 0; border-radius: 0; } }
 @media (max-width:600px){h1{font-size:1.4rem}h2{margin-top:32px}th,td{padding:8px}.hide-sm{display:none}.rank{font-size:.82rem}.rank th,.rank td{padding:8px 5px}.card{flex-basis:45%}.cards>.card{flex-basis:45%!important}.chips a{min-height:40px}.tags{gap:4px}.tags a{min-height:34px;padding:0 9px;font-size:.78rem}table{font-size:.85rem}td>div[data-d],td>div[data-d]~div.fsub{display:block;margin:0;padding:1px 0;border:0}table:has(td>div[data-d]) td:first-child{width:7.6em}.cal th,.cal td{padding:8px 6px}.cal td:first-child{width:4.6em}.fsub>a:only-child[href^="/?forest="]{margin-top:2px;padding:0 8px}}
+@media (pointer:coarse),(max-width:960px){.chips a,.tags a,.weeknav a,.fsub>a:only-child[href^="/?forest="]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}details>summary{min-height:44px}ul.flist a{min-height:44px}ul.weeks li>a{display:inline-flex;align-items:center;min-height:44px}.crumb a{display:inline-flex;align-items:center;min-height:44px;min-width:24px;margin-right:-6px}}
+.meta-line{margin:6px 0 0;font-size:.88rem;color:var(--ink-2)}
+.basisbox{margin-top:40px;border-top:1px solid var(--line)}
+.basisbox>summary{display:flex;align-items:center;min-height:48px;cursor:pointer;font-weight:700;color:var(--brand)}
+.basisbox>summary::before{content:"▸";margin-right:8px}
+.basisbox[open]>summary::before{content:"▾"}
+.basisbox>p,.basisbox>ul,.basisbox>ol{max-width:90ch}
+.cal-months{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:16px;align-items:start}
+.cal-months>div{min-width:0;overflow-x:auto}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 32px;align-items:start}
+.fgrid>*{min-width:0}
+.fside>h2:first-child,.fmain>h2:first-child{margin-top:32px}
+@media (min-width:1000px){.fgrid{grid-template-columns:minmax(0,1fr) minmax(0,400px)}.fmain{grid-column:1;grid-row:1}.fside{grid-column:2;grid-row:1}}
 `;
 const GA = `<script async src="https://www.googletagmanager.com/gtag/js?id=G-7W5GR0VK33"></script>
 <script>if(location.hostname==='supgaja.com'){window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-7W5GR0VK33');}</script>
@@ -451,8 +463,12 @@ ${forestRank(f.id)}
 </div>
 ${FAV_NOTE}
 ${FAV_JS}
+<div class="fgrid">
+<aside class="fside">
 ${trendSection(HISTORY, f.id, kinds, kindName)}
 ${rulesSection(f, pol, generatedAt)}${pol ? POLICY_JS : ''}
+</aside>
+<div class="fmain">
 ${recent.length ? `<h2>최근 새로 빈 자리 <span class="fsub">(최근 72시간 안에 예약완료·대기에서 예약가능으로 바뀐 자리, 지금도 비어 있음)</span></h2>
 <ul class="flist">${recent.slice(0, 12).map((c) => `<li data-d="${c.iso}"><b>${mdw(c.iso)}</b> ${esc(c.g.cls)} ${esc(c.g.name)}${c.at === generatedAt ? '<span class="new">NEW</span>' : ''}<div class="fsub">${kstFmt(c.at)} 수집에서 확인</div></li>`).join('')}</ul>` : ''}
 <h2>날짜별 빈자리 <span class="fsub">(체크인 날짜 기준 1박, 빨간 날짜는 주말·연휴 숙박)</span></h2>
@@ -460,6 +476,8 @@ ${dates.length ? `<table><thead><tr><th>체크인</th>${kinds.map((k) => `<th>${
 ${dates.length > 60 ? `<p class="fsub">외 ${dates.length - 60}일 더 있음 — <a href="/?forest=${encodeURIComponent(f.id)}">전체 보기</a></p>` : ''}` : '<p class="note">지금은 숲나들e에 예약가능으로 표시된 날짜가 없습니다. 취소가 나오면 알림으로 받아 보세요.</p>'}
 ${roomsSection(f, generatedAt)}
 ${TOP.has(f.id) ? detailSection(f, generatedAt) : ''}
+</div>
+</div>
 ${nearby.length ? `<h2>${esc(reg?.name || f.sidoName)}의 다른 휴양림</h2><ul class="flist">${nearby.map(({ x, n }) => `<li><a href="${forestUrl(x)}">${esc(x.name)}</a><div class="fsub">${esc(x.sigungu)} · 빈자리 ${n}일</div></li>`).join('')}</ul>` : ''}
 ${cur.relatedHtml(f)}
 `;

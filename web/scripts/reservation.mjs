@@ -5,7 +5,7 @@
 //  - 연도 비교는 경쟁률만 한다(신청 수는 보도마다 '명'·'건' 단위가 달라 싣지 않는다).
 //  - 공립·사립 오픈 규칙은 수집한 예약정책 값을 policy.mjs 로 계산한다(손으로 옮기지 않는다).
 //  - '공식' 표현, 광고·제휴·예약 대행 표현, 미결제분 선착순 풀림 알림 안내는 넣지 않는다.
-import { REBUILD_LINE } from './stats-pages.mjs';
+import { REBUILD } from './stats-pages.mjs';
 import { tagLinks } from './site-shell.mjs';
 import { policyInfo } from '../src/lib/policy.mjs';
 
@@ -166,9 +166,11 @@ export function buildReservationGuide(c) {
   const link = (s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`;
   const [[y1, m1], [y2, m2]] = monthsFrom(c.todayISO);
 
-  const calHtml = cal.length ? `<div style="overflow-x:auto"><table class="cal"><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody>
-${cal.map((r) => `<tr><td style="white-space:nowrap"><b>${esc(mdw(r.date))}</b></td><td>${r.cells.join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">')}</td></tr>`).join('\n')}
-</tbody></table></div>` : '<p>오늘 이후 이번 달·다음 달에 계산된 일정이 없습니다.</p>';
+  const calTable = (rows) => `<div><table class="cal"><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody>
+${rows.map((r) => `<tr><td style="white-space:nowrap"><b>${esc(mdw(r.date))}</b></td><td>${r.cells.join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">')}</td></tr>`).join('\n')}
+</tbody></table></div>`;
+  // 넓은 화면에서는 두 달을 나란히 놓는다(이슈 #96)
+  const calHtml = cal.length ? `<div class="cal-months">${[...new Set(cal.map((r) => r.date.slice(0, 7)))].map((mm) => calTable(cal.filter((r) => r.date.startsWith(mm)))).join('\n')}</div>` : '<p>오늘 이후 이번 달·다음 달에 계산된 일정이 없습니다.</p>';
 
   const groupHtml = groups.map((g) => `<tr><td>${g.rule ? esc(g.rule) : '<b>확인 필요</b><div class="fsub">수집한 예약정책 값으로 규칙을 설명하지 못했습니다. 현재 예약 가능한 마지막 날만 휴양림 페이지에 표시합니다.</div>'}</td><td><span class="num">${g.forests.length}</span>곳<details><summary class="fsub">휴양림 보기</summary><p class="fsub tags">${tagLinks(g.forests.map((f) => `<a href="${c.forestUrl(f)}">${esc(f.name)}</a>`))}</p></details></td></tr>`).join('\n');
 
@@ -190,13 +192,9 @@ ${cal.map((r) => `<tr><td style="white-space:nowrap"><b>${esc(mdw(r.date))}</b><
   const body = `
 <p class="crumb"><a href="/">홈</a> › 예약 오픈·추첨 일정</p>
 <h1>자연휴양림 예약 오픈·추첨 일정</h1>
-<p class="lead">예약이 언제 열리는지, 추첨은 언제인지 숲나들e 안내를 기준으로 날짜를 계산해 정리했습니다. 이번 달·다음 달 달력, 국립·공립·사립 구분, 성수기 추첨 경쟁률 기록을 한곳에 모았습니다.</p>
-<p class="stamp">안내 확인일 ${CHECKED} · 휴양림별 규칙은 마지막 수집 ${esc(c.kstTime)} 기준 · 출처 숲나들e 안내·산림청 보도자료</p>
-${REBUILD_LINE}
-<div class="note">일정은 숲나들e 안내가 바뀌면 달라질 수 있습니다. 예약 직전에 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e 공지사항</a>을 확인하세요. 확인하지 못한 규칙은 '확인 필요'로 적었습니다.</div>
+<p class="meta-line">안내 확인일 ${CHECKED} · 휴양림별 규칙은 마지막 수집 ${esc(c.kstTime)} 기준 · 비공식 안내, 예약은 숲나들e에서</p>
 
 <h2>${m1}월·${m2}월 달력 (오늘 이후)</h2>
-<p>국립 주말추첨은 숲나들e 안내(${link(SRC.lottery)})의 날짜 규칙을 ${y1}년 ${m1}월·${m2}월에 적용했고, 공립·사립은 휴양림별 예약정책 값으로 계산했습니다. 매주 같은 요일에 열리는 곳은 아래 규칙표에 있습니다.</p>
 ${calHtml}
 ${caseBlock}
 
@@ -206,29 +204,38 @@ ${caseBlock}
 <tr><td style="white-space:nowrap"><b>공립</b></td><td style="white-space:nowrap">${pub}곳</td><td>지자체가 정해 휴양림마다 다릅니다. 매월 정해진 날, 매주 정해진 요일, 주 단위 등 방식이 섞여 있습니다(아래 규칙표). 숲나들e 안내에 따르면 예약·이용·환불 책임은 지자체에 있습니다.</td></tr>
 <tr><td style="white-space:nowrap"><b>사립</b></td><td style="white-space:nowrap">${pri}곳</td><td>개인이 운영하며 휴양림마다 다릅니다. 숲나들e 안내에 따르면 예약·이용·환불 책임은 운영자에게 있습니다.</td></tr>
 </tbody></table></div>
-<p class="fsub">출처: ${link(SRC.policy)}, 확인일 ${CHECKED}. 곳 수는 마지막 수집 기준입니다.</p>
 
 <h2>공립·사립 오픈 규칙 (규칙별 묶음)</h2>
-<p>수집한 예약정책 값으로 계산한 마지막 예약일이 숲나들e가 알려 준 현재 마지막 예약일과 맞는 곳만 규칙을 적었습니다. 맞지 않는 곳은 '확인 필요'로 둡니다. 공립·사립 ${pub + pri}곳을 규칙별로 묶었습니다.</p>
 <div style="overflow-x:auto"><table><thead><tr><th>규칙</th><th>해당 휴양림</th></tr></thead><tbody>
 ${groupHtml}
 </tbody></table></div>
 
 <h2>성수기 추첨 경쟁률 기록</h2>
-<p>국립자연휴양림 여름 성수기는 추첨으로 먼저 받습니다. 숲나들e 추첨제 안내 기준 대상 기간은 7월 15일~8월 24일, 신청은 5월 말~6월 중으로 안내돼 있습니다(확인일 ${CHECKED}). 연도별 평균 경쟁률만 비교했습니다. 신청 수는 보도마다 '명'과 '건'으로 단위가 달라 비교하지 않았습니다.</p>
 <div style="overflow-x:auto"><table><thead><tr><th>연도</th><th>전체</th><th>객실</th><th>야영</th><th>객실 최고</th><th>휴양림별 상위(대 1)</th></tr></thead><tbody>
 ${peakRows}
 </tbody></table></div>
-<p class="fsub">표의 숫자는 모두 평균 경쟁률(대 1)입니다. 야영 최고는 ${PEAK.map((y) => `${y.year}년 ${esc(y.topCamp.name)} ${fmt(y.topCamp.rate)}대 1`).join(', ')}입니다.</p>
 <h3>숲가자가 계산한 비교</h3>
 <p>${esc(compare)}</p>
 <h3>연도별 기간</h3>
 <ul>${periodRows}</ul>
+<details class="basisbox"><summary>자료 기준</summary>
+<p>예약이 언제 열리는지, 추첨은 언제인지 숲나들e 안내를 기준으로 날짜를 계산해 정리했습니다. 이번 달·다음 달 달력, 국립·공립·사립 구분, 성수기 추첨 경쟁률 기록을 한곳에 모았습니다.</p>
+<p>일정은 숲나들e 안내가 바뀌면 달라질 수 있습니다. 예약 직전에 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e 공지사항</a>을 확인하세요. 확인하지 못한 규칙은 '확인 필요'로 적었습니다.</p>
+<p>${REBUILD}</p>
+<h3>달력</h3>
+<p>국립 주말추첨은 숲나들e 안내(${link(SRC.lottery)})의 날짜 규칙을 ${y1}년 ${m1}월·${m2}월에 적용했고, 공립·사립은 휴양림별 예약정책 값으로 계산했습니다. 매주 같은 요일에 열리는 곳은 규칙표에 있습니다.</p>
+<h3>국립·공립·사립, 오픈 규칙</h3>
+<p>출처: ${link(SRC.policy)}, 확인일 ${CHECKED}. 곳 수는 마지막 수집 기준입니다.</p>
+<p>수집한 예약정책 값으로 계산한 마지막 예약일이 숲나들e가 알려 준 현재 마지막 예약일과 맞는 곳만 규칙을 적었습니다. 맞지 않는 곳은 '확인 필요'로 둡니다. 공립·사립 ${pub + pri}곳을 규칙별로 묶었습니다.</p>
+<h3>성수기 추첨 경쟁률</h3>
+<p>국립자연휴양림 여름 성수기는 추첨으로 먼저 받습니다. 숲나들e 추첨제 안내 기준 대상 기간은 7월 15일~8월 24일, 신청은 5월 말~6월 중으로 안내돼 있습니다(확인일 ${CHECKED}). 연도별 평균 경쟁률만 비교했습니다. 신청 수는 보도마다 '명'과 '건'으로 단위가 달라 비교하지 않았습니다.</p>
+<p class="fsub">표의 숫자는 모두 평균 경쟁률(대 1)입니다. 야영 최고는 ${PEAK.map((y) => `${y.year}년 ${esc(y.topCamp.name)} ${fmt(y.topCamp.rate)}대 1`).join(', ')}입니다.</p>
 <h3>출처 · 확인일 ${CHECKED}</h3>
 <ul>${srcRows}</ul>
 <p class="note">'산림청 보도자료 기준'은 산림청 보도자료 원문에서 확인한 값이고, '언론 보도 기준'은 언론 보도 두 건을 대조한 값입니다. 2026년은 산림청 보도자료 본문을 확인하지 못해 신청 기간도 확인하지 못했습니다. 2023년 이전은 수집하지 않았습니다.</p>
 
 <p class="fsub" style="margin-top:20px">이 페이지는 숲나들e 안내와 산림청 보도자료를 참고해 숲가자가 날짜를 계산·정리한 참고 자료이며 예약·결제 기능은 없습니다. 이 사이트는 숲나들e와 무관한 비공식 안내입니다. 예약과 결제는 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e</a>에서 직접 하세요.</p>
+</details>
 `;
   const crumb = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
     { '@type': 'ListItem', position: 1, name: '숲가자', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: '예약 오픈·추첨 일정', item: SITE + urlPath }] };

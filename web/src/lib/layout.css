@@ -1,0 +1,4 @@
+/* 화면 폭의 한 곳(이슈 #96): 첫 화면(src/index.css)과 나머지 화면(scripts/site-shell.mjs)이 같이 읽는다.
+   머리글·본문·바닥글·의견 칸이 모두 이 상자 안에서 같은 왼쪽·오른쪽 끝을 쓴다. */
+:root{--page-w:1280px;--page-pad:20px}
+@media (max-width:640px){:root{--page-pad:16px}}
