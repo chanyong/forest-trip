@@ -120,7 +120,7 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
               const price = weekendPriceOf(f, [k]);
               return (
                 <div key={k} className="drawer-rate">
-                  <span className="fsub">{kindName(k)} 예약률</span><RateBars rate={rateOf(f, [k])} />
+                  <span className="fsub">{kindName(k)} 예약률</span><RateBars rate={rateOf(f, [k])} showKind={false} />
                   {price != null && <span className="gprice" title="요금표가 있는 객실의 주말 1박 평균(비수기 주말 기준)">주말 평균 {fmtWon(price)}</span>}
                 </div>
               );
