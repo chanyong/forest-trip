@@ -1,6 +1,7 @@
 // 상시 순위 페이지(/rank/) (이슈 #64). 빌드 때의 최신 수집값(collector/weekly.mjs 의 스냅샷 꼴)만 입력이고 문장은 틀에 값을 넣어 만든다.
 // ctx: { site, regions: [{code,slug,name}], hasPage(id), alertAttr(o) }
 import fs from 'node:fs';
+import { tagLinks } from './site-shell.mjs';
 import { rank, MIN_REVIEWS } from '../src/lib/rank.mjs';
 import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, REBUILD, REBUILD_LINE } from './stats-pages.mjs';
 
@@ -222,7 +223,7 @@ ${weeklyHtml}`,
     vacancyHtml: (slug) => {
       const mine = regions.filter((x) => x.region.slug === slug);
       if (!mine.length) return '';
-      return `<p class="note">${esc(mine[0].region.name)} 휴양림 순위: ${mine.map((x) => `<a href="${pathOf(x.topic.slug, x.region)}">${x.topic.name}</a>`).join(' · ')}</p>`;
+      return `<p class="note">${esc(mine[0].region.name)} 휴양림 순위: <span class="tags">${tagLinks(mine.map((x) => `<a href="${pathOf(x.topic.slug, x.region)}">${x.topic.name}</a>`))}</span></p>`;
     },
     insightsHtml: hasWeekend ? `<p class="note">주말만 따로 본 순위: <a href="${pathOf('weekend')}">전국 자연휴양림 주말 예약률 순위</a></p>` : '',
     guides: [{ name: '휴양림 순위', path: '/rank/', desc: '전국·지역별 주말·평일 예약률과 주말 1박 요금 순위(산식·기준 시각 표기)' }],
