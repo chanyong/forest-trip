@@ -35,12 +35,24 @@
 <!-- 색은 src/index.css 의 토큰과 같은 값 (이 페이지는 번들을 쓰지 않는 정적 파일) -->
 <!--SITE_HEAD-->
 <style>
-  .faq { max-width: 900px; margin: 0 auto; padding: 20px 16px 56px; }
+  .faq { max-width: var(--page-w); margin: 0 auto; padding: 20px var(--page-pad) 56px; }
+  .meta-line { margin: 6px 0 0; font-size: .88rem; color: var(--ink-2); }
+  .faq-body { min-width: 0; }
+  .basisbox { margin-top: 24px; border-top: 1px solid var(--line); }
+  .basisbox > summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; font-weight: 700; color: var(--brand); }
+  .basisbox p { max-width: 80ch; color: var(--ink-2); font-size: .9rem; }
+  /* 넓은 화면: 왼쪽 분류, 오른쪽 문답 */
+  @media (min-width: 900px) {
+    .faq-cols { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 20px; }
+    .faq-cols .toc { position: sticky; top: 16px; flex-direction: column; margin: 0; }
+    .faq-cols .toc a { min-height: 44px; border-radius: 10px; }
+    .faq-cols .cat:first-child { margin-top: 0; }
+  }
   .faq h1 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.025em; line-height: 1.3; }
-  @media (max-width: 600px) { .faq h1 { font-size: 1.4rem; } .toc a, .support a { min-height: 40px; } }
+  @media (max-width: 600px) { .faq h1 { font-size: 1.4rem; } .toc a, .support a { min-height: 44px; } }
   .lead { margin: 8px 0 0; color: var(--ink-2); word-break: keep-all; }
   .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-  .toc a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); font-size: 0.85rem; font-weight: 600; text-decoration: none; }
+  .toc a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); font-size: 0.85rem; font-weight: 600; text-decoration: none; }
   .toc a:hover { border-color: var(--brand); color: var(--brand); }
   .cat { margin-top: 40px; scroll-margin-top: 16px; }
   .cat h2 { margin: 0 0 12px; font-size: 1.2rem; letter-spacing: -0.015em; }
@@ -70,10 +82,12 @@
 
 <main class="faq">
   <h1>자주 묻는 질문</h1>
-  <p class="lead">빈자리 찾는 법부터 표시 읽는 법, 알림 조건, 예약하러 가는 방법, 빈자리가 실제와 다를 때 확인할 것까지 모았습니다. 문항마다 근거와 확인일을 적었습니다.</p>
+  <p class="meta-line">비공식 안내, 예약은 숲나들e에서</p>
+  <div class="faq-cols">
   <nav class="toc" aria-label="질문 분류">
     <a href="#start">시작하기</a><a href="#features">주요 기능 사용법</a><a href="#account">계정·로그인</a><a href="#billing">결제·요금</a><a href="#privacy">개인정보·보안</a><a href="#trouble">문제 해결</a>
   </nav>
+  <div class="faq-body">
 
   <section id="start" class="cat">
     <h2>시작하기</h2>
@@ -99,7 +113,6 @@
       <p class="src">근거: 소개 페이지와 화면 하단 고지 · 확인일 2026-11-10</p>
       </div></details>
     </div>
-    <p class="support">여기서 해결되지 않았다면 화면 아래 '의견·질문' 버튼으로 알려 주세요.</p>
   </section>
 
   <section id="features" class="cat">
@@ -169,7 +182,6 @@
       <p class="src">근거: 목록 화면의 CSV 내보내기와 주소에 담기는 검색 조건 · 확인일 2026-11-10</p>
       </div></details>
     </div>
-    <p class="support">여기서 해결되지 않았다면 화면 아래 '의견·질문' 버튼으로 알려 주세요. 어떤 조건으로 찾았는지 적어 주시면 빨리 확인할 수 있습니다.</p>
   </section>
 
   <section id="account" class="cat">
@@ -188,7 +200,6 @@
       <p class="src">근거: 수집 상태 코드 P와 휴양림 상세 안내 문구 · 확인일 2026-11-10</p>
       </div></details>
     </div>
-    <p class="support">여기서 해결되지 않았다면 화면 아래 '의견·질문' 버튼으로 알려 주세요.</p>
   </section>
 
   <section id="billing" class="cat">
@@ -207,7 +218,6 @@
       <p class="src">근거: 요금 계산 규칙(요금표 객실의 비수기 주말 1박 평균) · 확인일 2026-11-10</p>
       </div></details>
     </div>
-    <p class="support">여기서 해결되지 않았다면 화면 아래 '의견·질문' 버튼으로 알려 주세요.</p>
   </section>
 
   <section id="privacy" class="cat">
@@ -226,7 +236,6 @@
       <p class="src">근거: 개인정보처리방침과 화면 코드의 저장 항목(테마·내 휴양림·홈 화면 안내) · 확인일 2026-12-26</p>
       </div></details>
     </div>
-    <p class="support">여기서 해결되지 않았다면 화면 아래 '의견·질문' 버튼으로 알려 주세요.</p>
   </section>
 
   <section id="trouble" class="cat">
@@ -249,8 +258,14 @@
       <p class="src">근거: 화면의 오류 안내와 다시 시도 버튼 · 확인일 2026-11-10</p>
       </div></details>
     </div>
-    <p class="support">여기서 해결되지 않았다면 화면 아래 '의견·질문' 버튼으로 알려 주세요.</p>
   </section>
+
+  <p class="support">여기서 해결되지 않았다면 화면 아래 '의견·질문' 버튼으로 알려 주세요. 어떤 조건으로 찾았는지 적어 주시면 빨리 확인할 수 있습니다.</p>
+  <details class="basisbox"><summary>자료 기준</summary>
+    <p>빈자리 찾는 법부터 표시 읽는 법, 알림 조건, 예약하러 가는 방법, 빈자리가 실제와 다를 때 확인할 것까지 모았습니다. 문항마다 근거와 확인일을 적었습니다.</p>
+  </details>
+  </div>
+  </div>
 
   <a class="home" href="/">빈자리 찾으러 가기 →</a>
 </main>

@@ -45,7 +45,8 @@ const trs = (html) => [...html.matchAll(/<tr (data-id="[^>]*)>([\s\S]*?)<\/tr>/g
   const cells = Object.fromEntries([...inner.matchAll(/<t[hd][^>]*data-col="(\w+)"[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => [m[1], m[2]]));
   return { d, cells, inner };
 });
-const textOf = (h = '') => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+// 눈에만 보이는 '–'(이슈 #96)는 빼고 본문 글을 견준다
+const textOf = (h = '') => h.replace(/<span aria-hidden="true">[–▾]<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const cell = (rows, id, col, k) => {
   const c = rows.find((r) => r.d.id === id).cells[col];
   if (!k) return textOf(c);
@@ -69,8 +70,8 @@ test('표의 값은 스냅샷 계산과 같고, 표본 부족·없음·정보 �
   }
   assert.equal(cell(rows, 'F03', 'weekend', '01'), '표본 부족 받는 칸 40개');
   assert.equal(rows.find((r) => r.d.id === 'F03').d['weekend-01'], undefined);
-  assert.equal(cell(rows, 'F04', 'weekend', '01'), '-');
-  assert.equal(cell(rows, 'F04', 'price', '01'), '-');
+  assert.equal(cell(rows, 'F04', 'weekend', '01'), '시설 없음');
+  assert.equal(cell(rows, 'F04', 'price', '01'), '시설 없음');
   assert.equal(cell(rows, 'F03', 'price', '01'), '정보 없음');
   assert.equal(cell(rows, 'F01', 'price', '01'), '평균 70,000원 최저 50,000원');
   assert.equal(cell(rows, 'F01', 'price', '02'), '평균 30,000원 최저 20,000원');
@@ -201,7 +202,7 @@ test('지난주 대비: 연속한 두 주의 스냅샷이 있을 때만, 값은 
   }
   assert.equal(cell(rows, 'F05', 'change', '01'), '0%p 50% → 50%');
   assert.equal(cell(rows, 'F03', 'change', '01'), '표본 부족');
-  assert.equal(cell(rows, 'F04', 'change', '01'), '-');
+  assert.equal(cell(rows, 'F04', 'change', '01'), '시설 없음');
 });
 
 const RATING_WORDS = /별점|네이버|리뷰|rating|reviews/;

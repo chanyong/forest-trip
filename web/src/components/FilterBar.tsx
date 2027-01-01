@@ -81,7 +81,7 @@ export function FilterBar({ filters: f, base, set, reset, favCount, quick: quick
   const searchField = (
     <div className="field search">
       <label htmlFor="f-q">검색</label>
-      <input id="f-q" type="search" placeholder="휴양림·시군 이름" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+      <input id="f-q" type="search" placeholder="이름·시군" aria-label="휴양림 또는 시군 이름 검색" value={f.q} onChange={(e) => set({ q: e.target.value })} />
     </div>
   );
 

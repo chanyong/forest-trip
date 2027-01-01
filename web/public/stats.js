@@ -130,6 +130,13 @@ function init(root) {
     el.value = state[name];
     el.addEventListener('input', () => update({ ...state, [name]: el.value }));
   }
+  // 휴대폰: 줄의 나머지 값 펼치기(값은 처음부터 HTML 에 있다)
+  body.addEventListener('click', (e) => {
+    const more = e.target.closest('.stats-more');
+    if (more) more.setAttribute('aria-expanded', String(more.closest('tr').classList.toggle('open')));
+  });
+  // '#how' 로 들어오면 접힌 '자료 기준'을 연다
+  if (location.hash === '#how') document.getElementById('how')?.setAttribute('open', '');
   empty.querySelector('button').addEventListener('click', () => {
     for (const name of ['region', 'type', 'q']) fields[name].value = '';
     update({ ...state, region: '', type: '', q: '', only: '' });

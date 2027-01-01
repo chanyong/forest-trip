@@ -131,9 +131,11 @@ export function weekendLeftOut(snapshot, sido) {
  * @param {string} o.asOf       기준 시각(화면에 쓸 글)
  * @param {{total:number,short:number,noData:number}} o.leftOut  weekendLeftOut() 결과
  */
-export function statsNotice({ asOf, leftOut }) {
-  return `<section class="stats-notice">
-<h2 id="how">읽기 전에: 산식과 한계</h2>
+export function statsNotice({ asOf, leftOut, extra = '' }) {
+  return `<details class="basisbox" id="how"><summary>자료 기준</summary>
+${extra}
+<section class="stats-notice">
+<h2>산식과 한계</h2>
 <ul><li><b>예약률 산식</b>: (대기 + 예약완료) ÷ (예약가능 + 대기 + 예약완료). 객실·야영 자리의 체크인 날짜 칸 기준이며 휴무·공사·추첨·아직 열리지 않은 칸은 뺍니다. 주말은 다음 날이 토·일·공휴일인 숙박입니다.</li>
 <li><b>집계 기준</b>: 받는 칸이 ${MIN_SAMPLE}개 이상인 곳만 예약률 순위에 넣습니다. 숙소 주말 예약률에서 뺀 곳: 휴양림 ${num(leftOut.total)}곳(주말 받는 칸 ${MIN_SAMPLE}개 미만 ${num(leftOut.short)}곳, 숙소 예약 자료 없음 ${num(leftOut.noData)}곳).</li>
 <li><b>시점</b>: ${esc(asOf)}에 조회되는 앞으로 날짜의 예약 현황이며 지난 기간의 실적이 아닙니다.</li>
@@ -147,14 +149,15 @@ export function statsNotice({ asOf, leftOut }) {
 <dt>%p</dt><dd>두 비율의 차이입니다. 50%가 55%가 되면 +5%p 입니다.</dd>
 </dl>
 </details>
-</section>`;
+</section>
+</details>`;
 }
+
+/** 제목 아래 한 줄: 기준 시각과 짧은 고지(이슈 #96). 나머지 설명은 맨 아래 '자료 기준' 안에 둔다 */
+export const UNOFFICIAL = '비공식 안내, 예약은 숲나들e에서';
 
 /** 통계 화면에만 더하는 모양. 색은 기존 변수만 쓴다 */
 export const STATS_CSS = `
-body.wide main,body.wide .top .in,body.wide footer{max-width:1760px}
-body.wide{--page-w:1760px;--page-pad:clamp(16px,2.5vw,40px)}
-body.wide main{padding-left:var(--page-pad);padding-right:var(--page-pad)}
 .stabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line)}
 .stabs a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;margin-bottom:-1px;border-bottom:3px solid transparent;color:var(--ink-2);font-weight:700;text-decoration:none}
 .stabs a:hover{color:var(--brand)}
@@ -231,8 +234,8 @@ a.point:hover,a.point:focus-visible{border-color:var(--brand)}
 .weeks li>a::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .weeks li>a:focus-visible{color:var(--brand);text-decoration-color:currentColor}
 .weeks .v{display:block;font-size:1.5rem;font-weight:800;color:var(--brand)}
-.stats-notice{margin-top:48px;padding:4px 20px 12px;background:var(--surface-2);border-radius:12px;font-size:.9rem;color:var(--ink-2)}
-.stats-notice h2{margin:16px 0 8px;color:var(--ink)}
+.stats-notice{margin-top:12px;padding:4px 20px 12px;background:var(--surface-2);border-radius:12px;font-size:.9rem;color:var(--ink-2)}
+.stats-notice h2{font-size:1.05rem;margin:16px 0 8px;color:var(--ink)}
 .stats-notice ul{padding-left:20px;margin:0}
 .stats-notice li+li{margin-top:6px}
 .stats-notice .words{margin-top:8px}
@@ -251,4 +254,5 @@ a.point:hover,a.point:focus-visible{border-color:var(--brand)}
 .top3 .bar{display:none}
 .top3 .val{margin-right:6px;font-weight:700}
 }
+@media (pointer:coarse),(max-width:960px){.more summary,.words summary{min-height:44px}.rank.stbl .nm>a,.top3 a,.rcard li a,.regions a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}}
 `;

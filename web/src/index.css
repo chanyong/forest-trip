@@ -1,3 +1,4 @@
+@import './lib/layout.css';
 :root {
   --bg: #f6f5f0;
   --surface: #ffffff;
@@ -90,12 +91,11 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--brand); }
 
-.wrap { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
-@media (max-width: 640px) { .wrap { padding: 0 16px; } }
+.wrap { max-width: var(--page-w); margin: 0 auto; padding: 0 var(--page-pad); }
 
 /* header */
 .top { background: var(--surface); border-bottom: 1px solid var(--line); }
-.top .wrap { display: flex; align-items: center; gap: 16px; min-height: 64px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+.top .wrap { display: flex; align-items: center; gap: 12px; min-height: 64px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
 .brand-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--brand); display: grid; place-items: center; }
 .brand-mark svg { width: 20px; height: 20px; }
@@ -111,10 +111,16 @@ a { color: var(--brand); }
 @media (max-width: 640px) {
   .stamp-date { display: none; }
 }
-.icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; width: 36px; height: 36px; display: grid; place-items: center; }
+.icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; width: 44px; height: 44px; display: grid; place-items: center; }
+.find { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 16px; border-radius: 10px; background: #1f5f3f; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none; }
+.find:hover { background: #174a31; }
+.find svg { width: 16px; height: 16px; flex: none; }
+@media (max-width: 640px) { .find { padding: 0; } .find span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .top .wrap { gap: 6px; } }
+/* 좁은 화면: 첫 화면은 이미 '빈자리 찾기'라 단추를 빼 수집 시각이 잘리지 않게 한다. 안쪽 화면은 '메뉴' 왼쪽에 두어 '메뉴'와 화면 모드 단추의 자리가 같다 */
+@media (max-width: 640px) { .top .find { display: none; } .top .menu { order: 1; } .top .icon-btn { order: 2; } }
 /* 머리글 링크: 960px 이하는 '메뉴' 하나 */
 .menu-links { display: flex; align-items: center; gap: 4px; }
-.menu-links a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.menu-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .menu-links a:hover { background: var(--surface-2); }
 .menu-btn { display: none; border: 0; background: none; min-height: 44px; min-width: 44px; padding: 0 6px; border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .menu-btn[aria-expanded='true'] { background: var(--surface-2); }
@@ -522,12 +528,11 @@ label.dd-opt, .grid-tools label, summary, [role='tab'], .pin { cursor: pointer; 
 @media (max-width: 640px) { .sk-hero { height: 48px; } .sk-filters { height: 144px; } .sk-quick { height: 44px; } .sk-tabs { height: 112px; } }
 
 /* 노치·홈 인디케이터(Safe Area) */
-.top .wrap, main.wrap, footer { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.top .wrap, main.wrap { padding-left: max(var(--page-pad), env(safe-area-inset-left)); padding-right: max(var(--page-pad), env(safe-area-inset-right)); }
 .top { padding-top: env(safe-area-inset-top); }
 footer { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
 .drawer { padding-bottom: env(safe-area-inset-bottom); height: 100dvh; }
 .drawer-hd { padding-top: max(14px, env(safe-area-inset-top)); }
-@media (min-width: 641px) { .top .wrap, main.wrap { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); } }
 
 /* 터치 기기: 터치 영역 44px 이상 */
 @media (pointer: coarse) {
@@ -573,7 +578,6 @@ footer .links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
 /* 넓은 화면: 찾는 칸과 빠른 조건을 한 줄에(이슈 #92). 검색 칸이 남는 폭을 받고, 빠른 조건은 오른쪽 끝.
    첫 줄은 줄을 바꾸지 않는다. 글꼴이 넓거나(웹 글꼴이 늦을 때) 값이 길면 지역 값(…)과 검색 칸이 줄어든다 */
 @media (min-width: 1440px) {
-  .wrap { max-width: 1360px; }
   .frow { gap: 5px; }
   .filters .field input, .filters .field select, .filters .dd-btn, .filters .chip { font-size: 14px; }
   .filters .field, .filters .dd-btn { gap: 4px; padding-left: 8px; padding-right: 6px; }
@@ -590,14 +594,13 @@ footer .links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
   .filters + .changes { margin-top: 4px; }
   .sk-quick { display: none; }
 }
-@media (min-width: 1440px) and (max-width: 1799px) {
+@media (min-width: 1440px) {
   .more-btn.on .more-ico { display: none; } /* 켜진 수 배지가 아이콘 자리를 대신한다 */
   .frow > .field.search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* '검색' 글자 대신 돋보기 */
   .frow > .field.search::before { content: ''; flex: none; width: 14px; height: 14px; background: var(--ink-3); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3 3'/%3E%3C/svg%3E") center / contain no-repeat; }
 }
 
-@media (min-width: 1800px) { .wrap { max-width: 1520px; } }
 
 /* 레이아웃 밀림(CLS) 방지: 첫 요소 여백이 main 밖으로 빠져나가지 않게, 스크롤바 자리 확보 */
 html { scrollbar-gutter: stable; }

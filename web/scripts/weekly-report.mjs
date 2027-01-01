@@ -1,7 +1,7 @@
 // 주간 리포트(/weekly/) 본문 (이슈 #63). 순수 함수: 주간 스냅샷(collector/weekly.mjs)만 입력이고 문장은 틀에 값을 넣어 만든다.
 // ctx: { site, regions: [{code,name}], hasPage(id), alertAttr(o), rating(별점 구역 켜짐) }
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, miscounted, miscountNote, NO_COMPARE, blockedCompare } from './stats-pages.mjs';
+import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, miscounted, miscountNote, NO_COMPARE, blockedCompare, UNOFFICIAL } from './stats-pages.mjs';
 
 const DAY = 864e5;
 const addDays = (iso, n) => new Date(Date.parse(iso) + n * DAY).toISOString().slice(0, 10);
@@ -147,11 +147,10 @@ ${table(rated, '별점', (r) => r.value.toFixed(2), undefined, '방문자 리뷰
 
   const body = `<p class="crumb"><a href="/">홈</a> › <a href="/weekly/">주간 리포트</a> › ${weekName(snap.monday)}</p>
 <h1>${h1}</h1>
-<p class="lead">기준 시각 ${asOf} · 조회 기간 ${range} 체크인(1박)</p>
-<p>${summary} 아래 값은 기준 시각의 것으로 고정돼 있습니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요. <a href="#how">산식·한계와 말 풀이</a></p>${miscountNote([['이 주 자료', snap]])}${weekNav.length ? `\n<p class="weeknav">${weekNav.join('')}</p>` : ''}
+<p class="meta-line">기준 시각 ${asOf} · 조회 기간 ${range} 체크인(1박) · ${UNOFFICIAL}</p>${miscountNote([['이 주 자료', snap]])}${weekNav.length ? `\n<p class="weeknav">${weekNav.join('')}</p>` : ''}
 ${pointsHtml}
 ${body_}
-${statsNotice({ asOf, leftOut: weekendLeftOut(snap) })}
+${statsNotice({ asOf, leftOut: weekendLeftOut(snap), extra: `<p>${summary} 아래 값은 기준 시각의 것으로 고정돼 있습니다. 지금 빈자리는 <a href="/">빈자리 찾기</a>에서 확인하세요.</p>` })}
 <div class="actions">
   <button type="button" class="btn alert" data-alert="${ctx.alertAttr({ label: '전국 휴양림 주말 빈자리', filters: [{ key: 'weekend', op: 'eq', value: true }] })}">🔔 빈자리 알림 받기</button>
   <a class="btn" href="/weekly/">지난 리포트</a>
@@ -192,10 +191,13 @@ export function buildWeeklyPages({ enabled, snapshots, ctx }) {
     pri: '0.6',
     body: `<p class="crumb"><a href="/">홈</a> › 주간 리포트</p>
 <h1>자연휴양림 주간 예약률 리포트</h1>
-<p class="lead">그 주에 처음 수집한 예약 현황으로 만듭니다. 최신 주가 위에 있습니다.</p>
+<p class="meta-line">최신 자료 기준 ${latest.asOf} · ${UNOFFICIAL}</p>
 <ul class="weeks">
 ${reports.map((r) => `<li><a href="${r.urlPath}">${r.h1}</a> <span class="fsub">${r.asOf}${r.bad ? ' · 예약률이 높게 나온 자료' : ''}</span>${r.mc.now == null ? '' : `<span class="v">${r.mc.now}%</span><span class="fsub">주말 예약률 가운데 값${r.mc.diff == null ? (r.mc.blocked ? ` · ${NO_COMPARE}` : '') : ` · 지난주 대비 ${signed(r.mc.diff)}`}</span>${bar(r.mc.now)}`}</li>`).join('\n')}
-</ul>`,
+</ul>
+<details class="basisbox"><summary>자료 기준</summary>
+<p>그 주에 처음 수집한 예약 현황으로 만듭니다. 최신 주가 위에 있습니다.</p>
+</details>`,
     jsonld: [breadcrumb(ctx, [])],
   };
   return {
