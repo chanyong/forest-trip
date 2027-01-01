@@ -330,8 +330,12 @@ a.fname { text-decoration: none; }
 .ftable td.c-price { white-space: nowrap; }
 .gprice { flex: none; font-size: 11px; font-weight: 700; color: var(--brand); background: var(--brand-soft); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
 .gname .gprice { margin-left: auto; }
+/* 휴대폰: 이름은 줄 전체 폭(옆으로 밀어도 왼쪽에 남음) */
+.gtitle { grid-column: 1 / -1; background: var(--surface-2); }
+.gtitle .gname { width: max-content; max-width: min(100%, calc(100vw - 48px)); border-right: 0; }
 @media (max-width: 640px) { .gname.forest .fsub { display: none; } }
 .grow-g { display: grid; }
+.rate-kind { font-size: 11px; color: var(--ink-3); }
 .s-A { background: var(--open-soft); color: var(--open); font-weight: 700; }
 .s-W { background: var(--wait-soft); color: var(--wait); }
 .s-F { background: var(--full-soft); color: var(--ink-3); }
@@ -739,3 +743,4 @@ main.wrap { padding-top: 16px; }
 .install p { flex: 1; min-width: 0; margin: 0; font-size: 14px; word-break: keep-all; }
 .install .btn, .install .icon-btn { flex: none; }
 .install .icon-btn { cursor: pointer; color: var(--ink); }
+.mapside .hd small { display: block; white-space: nowrap; font-size: 11px; color: var(--ink-3); }
