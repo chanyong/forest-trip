@@ -561,17 +561,29 @@ footer .links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
 }
 @media (max-width: 640px) { .frow > .more-btn { flex: 1 1 auto; } .frow > .chip.ghost { flex: 0 0 auto; } }
 
+/* '초기화': PC 는 결과 수 줄, 휴대폰은 찾는 칸 줄 */
+@media (min-width: 641px) { .filters .chip.reset { display: none; } }
+@media (max-width: 640px) { .tabtools .chip.reset { display: none; } }
+/* 검색 칸이 남는 폭을 받는다(좁아지면 줄을 바꾸기 전에 먼저 준다) */
+@media (min-width: 1024px) {
+  .frow > .field.search { flex: 1 1 100px; max-width: 250px; min-width: 100px; }
+  .field.search input[type='search'] { flex: 1; width: 0; }
+}
+
 /* 넓은 화면: 찾는 칸과 빠른 조건을 한 줄에(이슈 #92). 검색 칸이 남는 폭을 받고, 빠른 조건은 오른쪽 끝.
-   조건이 켜져 '초기화'까지 나와도 한 줄이게 1800px 아래에서는 글자 일부를 접는다. 그래도 좁으면 빠른 조건 묶음이 통째로 다음 줄로 간다 */
+   첫 줄은 줄을 바꾸지 않는다. 글꼴이 넓거나(웹 글꼴이 늦을 때) 값이 길면 지역 값(…)과 검색 칸이 줄어든다 */
 @media (min-width: 1440px) {
   .wrap { max-width: 1360px; }
   .frow { gap: 5px; }
   .filters .field input, .filters .field select, .filters .dd-btn, .filters .chip { font-size: 14px; }
   .filters .field, .filters .dd-btn { gap: 4px; padding-left: 8px; padding-right: 6px; }
   .filters .field.date input[type='date'] { width: 108px; }
-  .frow > .field.search { flex: 1 1 100px; max-width: 250px; min-width: 100px; }
-  .field.search input[type='search'] { flex: 1; width: 0; }
   .chip.more-btn { gap: 4px; padding: 0 8px; }
+  .filters .frow:first-child { flex-wrap: nowrap; }
+  .frow:first-child > * { flex-shrink: 0; }
+  .frow:first-child > .dd { flex-shrink: 1; min-width: 0; }
+  .frow:first-child > .dd .dd-btn { max-width: 100%; }
+  .frow:first-child > .field.search { flex-shrink: 1; min-width: 60px; }
   .frow > .quick { margin: 0 0 0 auto; }
   .quick .quick-chips { flex-wrap: nowrap; gap: 4px; }
   .quick .chip { padding: 0 7px; font-size: 13px; }
@@ -579,9 +591,8 @@ footer .links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
   .sk-quick { display: none; }
 }
 @media (min-width: 1440px) and (max-width: 1799px) {
-  .chip.reset { width: 34px; padding: 0; }
   .more-btn.on .more-ico { display: none; } /* 켜진 수 배지가 아이콘 자리를 대신한다 */
-  .reset-t, .frow > .field.search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .frow > .field.search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* '검색' 글자 대신 돋보기 */
   .frow > .field.search::before { content: ''; flex: none; width: 14px; height: 14px; background: var(--ink-3); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='m10.5 10.5 3 3'/%3E%3C/svg%3E") center / contain no-repeat; }
 }
@@ -627,7 +638,15 @@ main.wrap { padding-top: 16px; }
 /* 알림 안내: 넓은 화면은 탭 줄 도구 아래 한 줄(폭 계산에는 넣지 않는다), 휴대폰은 단추 왼쪽에 두 줄까지 */
 .alertbox { display: contents; }
 @media (min-width: 641px) {
-  .tabtools { min-width: min(330px, 100%); row-gap: 5px; padding-right: 4px; }
+  /* 안내 글을 띄워도 탭 줄이 높아지지 않게 정렬 칸을 옆 단추 높이에 맞춘다(첫 휴양림 위치 유지) */
+  .tabtools { min-width: min(330px, 100%); row-gap: 4px; padding-right: 4px; }
+  .tabtools .sortsel { height: 34px; }
+  .tabtools .sortsel select { height: 32px; }
+}
+@media (min-width: 641px) and (pointer: coarse) {
+  .tabtools { row-gap: 2px; }
+  .tabtools .sortsel { height: 44px; min-height: 44px; }
+  .tabtools .sortsel select { height: 42px; }
 }
 .alert-note { flex: 1 0 100%; order: 1; contain: inline-size; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); text-align: right; }
 .alts .alert-note { order: 0; contain: none; margin: 0; text-align: left; }

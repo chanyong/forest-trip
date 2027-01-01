@@ -111,7 +111,7 @@ export function FilterBar({ filters: f, base, set, reset, favCount, quick: quick
           <Caret />
         </button>
         {anyConditionOn(f, base) && (
-          <button type="button" className="chip ghost reset" title="초기화" onClick={() => { reset(); moreBtn.current?.focus(); }}><span aria-hidden>⟳</span> <span className="reset-t">초기화</span></button>
+          <button type="button" className="chip ghost reset" onClick={() => { reset(); moreBtn.current?.focus(); }}><span aria-hidden>⟳</span> 초기화</button>
         )}
         {quickRow}
       </div>

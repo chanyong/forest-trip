@@ -14,7 +14,7 @@ import { SortSelect, TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
 import { loadNewer } from './lib/live.mjs';
-import { changesFilters, quickChips, statsLinks, weekendRange } from './lib/quick.mjs';
+import { anyConditionOn, changesFilters, quickChips, statsLinks, weekendRange } from './lib/quick.mjs';
 import statsPages from './lib/stats-pages.json';
 import { trimPast } from './lib/past.mjs';
 import { searchStep, trackAlertClick, trackSearch } from './lib/track.mjs';
@@ -403,6 +403,12 @@ export default function App() {
                 ))}
               </div>
               <div className="tabtools">
+                {/* PC 의 초기화는 여기에 둔다. 찾는 칸 줄에 나타나면 빠른 조건이 밀린다(휴대폰은 찾는 칸 줄, CSS) */}
+                {anyConditionOn(filters, base) && (
+                  <button type="button" className="chip ghost reset" onClick={() => { setFilters({ ...base, view: filters.view }); document.querySelector<HTMLElement>('.more-btn')?.focus({ preventScroll: true }); }}>
+                    <span aria-hidden>⟳</span> 초기화
+                  </button>
+                )}
                 <span className="count" ref={countRef} aria-live="polite" aria-atomic="true">
                   <span className="sr-only">조건에 맞는 휴양림 </span><b>{withHits.length}</b>곳
                 </span>
