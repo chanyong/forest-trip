@@ -246,8 +246,8 @@ const STYLE = `
 @media (max-width:640px){
 .stats-ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .stats-ctl select,.stats-ctl input,.stats-ctl .q input{flex:1;width:100%;font-size:1rem}
-.stats-ctl .presets{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;margin:0;padding:3px;scrollbar-width:none}
-.presets .btn{flex:none}
+.stats-ctl .presets{grid-column:1/-1;flex-wrap:wrap;margin:0;padding:3px}
+.presets .btn{flex:none;padding:0 10px;font-size:.8rem}
 .stats table,.stats tbody{display:block}
 .stats thead{display:block;position:sticky;top:0;z-index:3}
 .stats thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;background:var(--surface-2);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
