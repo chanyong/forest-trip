@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { addDaysISO, FLAG_LABELS, RATE_CONDS, SIDOS, type Filters, type Kind } from '../lib/data';
-import { MultiSelect, Select } from './Dropdown';
+import { Caret, MultiSelect, Select } from './Dropdown';
 import { anyConditionOn, hiddenOnCount, weekendRange } from '../lib/quick.mjs';
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
   set: (p: Partial<Filters>) => void;
   reset: () => void;
   favCount: number;
+  quick?: ReactNode; // 빠른 조건. 넓은 화면에서만 첫 줄 끝에 넣는다(App)
 }
 
 const TYPES = ['국립', '공립', '사립'].map((t) => ({ value: t, label: t }));
@@ -34,7 +35,7 @@ const subscribeNarrow = (fn: () => void) => {
   return () => m.removeEventListener('change', fn);
 };
 
-export function FilterBar({ filters: f, base, set, reset, favCount }: Props) {
+export function FilterBar({ filters: f, base, set, reset, favCount, quick: quickRow }: Props) {
   const [more, setMore] = useState(false);
   const moreBtn = useRef<HTMLButtonElement>(null);
   const narrow = useSyncExternalStore(subscribeNarrow, () => matchMedia(NARROW).matches);
@@ -74,6 +75,9 @@ export function FilterBar({ filters: f, base, set, reset, favCount }: Props) {
     <Select id="f-people" label="인원" value={people} options={peopleOpts}
       onChange={(v) => { const [n, max] = v.split('-').map(Number); set({ people: n, pmax: max }); }} />
   );
+  const weRateField = (
+    <Select id="f-we" label="주말예약률" value={f.weRate} options={RATE_CONDS} onChange={(v) => set({ weRate: v })} />
+  );
   const searchField = (
     <div className="field search">
       <label htmlFor="f-q">검색</label>
@@ -97,14 +101,19 @@ export function FilterBar({ filters: f, base, set, reset, favCount }: Props) {
         </div>
         {!narrow && peopleField}
         {!narrow && searchField}
+        {!narrow && weRateField}
         <button type="button" ref={moreBtn} className={`chip more-btn${on ? ' on' : ''}`} aria-expanded={more} aria-controls="f-more" onClick={() => setMore((m) => !m)}>
+          <svg className="more-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+            <path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6" /><circle cx="10" cy="4.5" r="2" /><circle cx="6" cy="11.5" r="2" />
+          </svg>
           {narrow ? '인원·시설·검색 더보기' : '조건 더보기'}
           {on > 0 && <span className="more-n">{on}<span className="sr-only">개 켜짐</span></span>}
-          <span aria-hidden>{more ? '▴' : '▾'}</span>
+          <Caret />
         </button>
         {anyConditionOn(f, base) && (
-          <button type="button" className="chip ghost" onClick={() => { reset(); moreBtn.current?.focus(); }}><span aria-hidden>⟳</span> 초기화</button>
+          <button type="button" className="chip ghost reset" title="초기화" onClick={() => { reset(); moreBtn.current?.focus(); }}><span aria-hidden>⟳</span> <span className="reset-t">초기화</span></button>
         )}
+        {quickRow}
       </div>
       <div className="frow frow-extra" id="f-more" hidden={!more}>
         {narrow && peopleField}
@@ -126,7 +135,7 @@ export function FilterBar({ filters: f, base, set, reset, favCount }: Props) {
         <MultiSelect label="운영" options={TYPES} value={f.types} onChange={(v) => set({ types: v })} />
         <MultiSelect label="시설" options={KINDS} value={f.kinds} onChange={(v) => set({ kinds: v })} />
         <MultiSelect label="편의" options={FLAGS} value={f.flags} onChange={(v) => set({ flags: v })} allLabel="상관없음" />
-        <Select id="f-we" label="주말예약률" value={f.weRate} options={RATE_CONDS} onChange={(v) => set({ weRate: v })} />
+        {narrow && weRateField}
         <Select id="f-wd" label="평일예약률" value={f.wdRate} options={RATE_CONDS} onChange={(v) => set({ wdRate: v })} />
       </div>
     </section>

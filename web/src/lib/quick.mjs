@@ -39,13 +39,16 @@ export const statsLinks = (config) => (config.enabled === true
   ? [{ href: '/rank/', label: '휴양림 순위' }, { href: '/stats/', label: '비교표' }]
   : []);
 
+/** 지도 목록의 '주말 예약률 높은 순'. 예약률이 없는 곳은 맨 아래, 같으면 빈자리 많은 순 */
+export const byWeekendRate = (a, b) => (b.rate.we ?? -1) - (a.rate.we ?? -1) || b.total - a.total;
+
 /**
- * '조건 더보기' 안에 접혀 있는 조건 가운데 켜진 수(항목당 1). 좁은 화면(narrow)은 인원·검색도 접힌다.
+ * '조건 더보기' 안에 접혀 있는 조건 가운데 켜진 수(항목당 1). 좁은 화면(narrow)은 인원·검색·주말예약률도 접힌다.
  * '기간'은 밖의 체크인 날짜 칸에 그대로 보이므로 세지 않는다.
  */
 export const hiddenOnCount = (f, narrow) => [
-  f.nights !== 1, f.weekend, f.wait, f.mine, f.types.length, f.kinds.length, f.flags.length, f.weRate, f.wdRate,
-  narrow && (f.people || f.pmax), narrow && f.q,
+  f.nights !== 1, f.weekend, f.wait, f.mine, f.types.length, f.kinds.length, f.flags.length, f.wdRate,
+  narrow && (f.people || f.pmax), narrow && f.q, narrow && f.weRate,
 ].filter(Boolean).length;
 
 /** '초기화'를 보일지: 조건이 하나라도 기본값과 다른지(보기 방식·정렬은 조건이 아니다) */

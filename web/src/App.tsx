@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import {
   alternatives, compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, freshIndex, isoOf,
   type Change, type Filters, type Forest, type Meta, type Status, type View,
@@ -22,6 +22,14 @@ import { searchStep, trackAlertClick, trackSearch } from './lib/track.mjs';
 // 지도 라이브러리(maplibre)는 필요할 때만 불러온다
 const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })));
 const ForestDrawer = lazy(() => import('./components/ForestDrawer').then((m) => ({ default: m.ForestDrawer })));
+
+// 빠른 조건이 '조건 더보기'와 같은 줄에 들어가는 폭(CSS 의 1440px 과 같은 기준)
+const WIDE = '(min-width: 1440px)';
+const subscribeWide = (fn: () => void) => {
+  const m = matchMedia(WIDE);
+  m.addEventListener('change', fn);
+  return () => m.removeEventListener('change', fn);
+};
 
 // index.html에서 미리 시작한 요청을 처음 한 번만 쓰고, 다시 시도할 때는 새로 요청한다
 const takeStatusReq = (): Promise<Response> => {
@@ -61,10 +69,13 @@ const VIEWS: { id: View; label: string }[] = [
 function showResults(quick: HTMLElement | null, tabs: HTMLElement | null, count: HTMLElement | null) {
   if (!quick || !tabs) return;
   const sticky = document.querySelector<HTMLElement>('.filters');
-  const covered = sticky && getComputedStyle(sticky).position === 'sticky' ? sticky.offsetHeight : 0; // PC 는 필터 막대가 위에 붙는다
+  const pinned = !!sticky && getComputedStyle(sticky).position === 'sticky';
+  const covered = pinned ? sticky.offsetHeight : 0; // PC 는 필터 막대가 위에 붙는다
   const line = count ?? tabs; // 결과 수는 탭 줄 안에 있다
   const fromQuick = line.getBoundingClientRect().bottom - quick.getBoundingClientRect().top;
-  const top = (covered + fromQuick <= innerHeight / 2 ? quick : tabs).getBoundingClientRect().top - covered;
+  // 넓은 화면의 빠른 칩은 위에 붙는 막대 안에 있어 늘 보이므로 탭 줄부터 보여 준다
+  const inBar = pinned && sticky.contains(quick);
+  const top = (!inBar && covered + fromQuick <= innerHeight / 2 ? quick : tabs).getBoundingClientRect().top - covered;
   scrollTo({ top: scrollY + top - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
@@ -258,6 +269,7 @@ export default function App() {
   const countRef = useRef<HTMLSpanElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [jump, setJump] = useState(0);
+  const wide = useSyncExternalStore(subscribeWide, () => matchMedia(WIDE).matches);
   const applyQuick = (patch: Partial<Filters>) => {
     if (filters && changesFilters(filters, patch)) {
       history.pushState(null, '', location.href); // 지금 주소를 남기고, 바뀐 조건은 새 항목에 덮어쓴다
@@ -351,21 +363,31 @@ export default function App() {
             <FavStrip status={status} favs={favs} weekend={weekendRange(base.from, base.to, 0)} onOpen={openForest} />
             <InstallBanner />
             <WeekendHead status={status} weekend={weekendRange(base.from, base.to, 0)} />
-            <FilterBar
-              favCount={favs.size}
-              filters={filters}
-              base={base}
-              set={set}
-              reset={() => setFilters({ ...base, view: filters.view })}
-            />
-            <div className="quick" ref={quickRef}>
-              <div className="quick-chips" role="group" aria-label="빠른 조건">
-                {quickChips(filters, base).map((c) => (
-                  <button key={c.key} type="button" className="chip" aria-pressed={c.pressed} onClick={() => applyQuick(c.patch)}>{c.label}</button>
-                ))}
-                <button type="button" className="chip" aria-pressed={!!origin} onClick={locate}><span aria-hidden>📍</span> 내 위치</button>
-              </div>
-            </div>
+            {(() => {
+              const quick = (
+                <div className="quick" ref={quickRef}>
+                  <div className="quick-chips" role="group" aria-label="빠른 조건">
+                    {quickChips(filters, base).map((c) => (
+                      <button key={c.key} type="button" className="chip" aria-pressed={c.pressed} onClick={() => applyQuick(c.patch)}>{c.label}</button>
+                    ))}
+                    <button type="button" className="chip" aria-pressed={!!origin} onClick={locate}><span aria-hidden>📍</span> 내 위치</button>
+                  </div>
+                </div>
+              );
+              return (
+                <>
+                  <FilterBar
+                    favCount={favs.size}
+                    filters={filters}
+                    base={base}
+                    set={set}
+                    reset={() => setFilters({ ...base, view: filters.view })}
+                    quick={wide ? quick : null}
+                  />
+                  {!wide && quick}
+                </>
+              );
+            })()}
             <Summary status={status} changes={changes} meta={meta} onOpen={openForest}
               weekend={weekendRange(base.from, base.to, 0)} />
             <div className="tabbar" ref={tabsRef}>
