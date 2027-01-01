@@ -36,5 +36,19 @@ export const changesFilters = (f, patch) => Object.entries(patch).some(([k, v]) 
 
 /** 통계 페이지 링크. config 는 stats-pages.json. 꺼져 있으면 비운다 */
 export const statsLinks = (config) => (config.enabled === true
-  ? [{ href: '/rank/', label: '휴양림 순위' }, { href: '/stats/', label: '전체 비교표' }]
+  ? [{ href: '/rank/', label: '휴양림 순위' }, { href: '/stats/', label: '비교표' }]
   : []);
+
+/**
+ * '조건 더보기' 안에 접혀 있는 조건 가운데 켜진 수(항목당 1). 좁은 화면(narrow)은 인원·검색도 접힌다.
+ * '기간'은 밖의 체크인 날짜 칸에 그대로 보이므로 세지 않는다.
+ */
+export const hiddenOnCount = (f, narrow) => [
+  f.nights !== 1, f.weekend, f.wait, f.mine, f.types.length, f.kinds.length, f.flags.length, f.weRate, f.wdRate,
+  narrow && (f.people || f.pmax), narrow && f.q,
+].filter(Boolean).length;
+
+/** '초기화'를 보일지: 조건이 하나라도 기본값과 다른지(보기 방식·정렬은 조건이 아니다) */
+export const anyConditionOn = (f, base) => !!(
+  hiddenOnCount(f, true) || f.sidos.length || f.from !== base.from || f.to !== base.to
+);

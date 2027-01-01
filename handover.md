@@ -82,16 +82,16 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 
 | 파일 | 내용 |
 |---|---|
-| `App.tsx` | 탭(목록/지도/달력/월간 그리드, 방향키 이동), 상세 팝업(history.pushState로 뒤로가기 지원), 빈 결과 화면, 개인정보 안내 하단 문구 |
+| `App.tsx` | 첫 화면 배치(이슈 #90): 내 휴양림·설치 안내 → 이번 주말 한 줄 → 찾는 칸 → 빠른 조건 → 새로 열린 자리 → 탭 줄(곳 수·정렬(목록만)·빈자리 알림) → 목록 → 출처·기준 한 줄. 머리글 메뉴(`SiteMenu`: 예약 일정·순위·비교표·도움말, 960px 이하는 '메뉴' 하나, Esc·바깥 누르기·초점 이탈로 닫힘), 탭(목록/지도/달력/월간 그리드, 방향키 이동), 상세 팝업(history.pushState로 뒤로가기 지원), 빈 결과 화면, 개인정보 안내 하단 문구 |
 | `lib/data.ts` | 필터(URL 쿼리와 동기화), 검색·정렬(date/count/review/popular/price/name/dist), 예약률, 요금(`weekendPriceOf`, `pricesOf`, `byPrice`), 결과가 적을 때의 대안 계산(`alternatives`, `NEIGHBOR_SIDOS`), 객실 조건이 있을 때의 요금(`matchedPrices`). 테스트 `scripts/alternatives.test.mjs` |
-| `components/FilterBar.tsx`, `Dropdown.tsx` | 필터바. 다중 선택 드롭다운과 기본 select 사용. 모바일에서는 '상세 조건'으로 접힌다 |
+| `components/FilterBar.tsx`, `Dropdown.tsx` | 찾는 칸. 지역·체크인·인원·검색만 펼치고 나머지는 '조건 더보기' 안(640px 이하는 인원·검색도 '인원·시설·검색 더보기' 안). 접힌 조건이 켜져 있으면 단추에 수(`hiddenOnCount`), '초기화'는 조건이 켜졌을 때만(`anyConditionOn`). 펼친 상태는 1023px 이하에서 위에 고정하지 않는다. 다중 선택 드롭다운과 기본 select 사용 |
 | `components/TableView.tsx` | 목록. 열은 휴양림·가장 가까운 날짜·가능 건수·주말 요금·예약률·체크인 날짜. 30곳씩 '더 보기' |
 | `components/MapView.tsx` | MapLibre(OpenFreeMap). 마커, 지도 영역 안 목록(빈자리/리뷰/요금 순 정렬), 팝업 |
 | `components/CalendarView.tsx`, `GridView.tsx` | 달력 히트맵과 날짜별 카드. 월간 그리드(가상 스크롤, CSV 내보내기) |
 | `components/ForestDrawer.tsx` | 휴양림 상세 팝업. 리뷰, 시설별 예약률·요금, 객실별 날짜 그리드, 숲나들e 예약 링크. 예약 버튼 주소는 `lib/reserve.mjs`(휴양림 `url` 이 foresttrip.go.kr 일 때만 https 로, 아니면 공통 주소, 정적 휴양림 페이지와 공용) |
 | `components/RoomGrid.tsx`, `lib/cell.mjs`, `lib/feedback.ts` | 객실 × 날짜 표(칸은 버튼, 표마다 Tab 정지점 1개, 방향키 이동, Enter/Space 열기, Esc 닫기)와 칸 안내 패널(예: 요금·복사·예약 / 완·대: 빈자리 알림 / 그 밖: 설명), 범례, '이 정보가 실제와 다른가요?'(팝업을 닫고 공통 의견 블록을 엶) |
-| `components/Summary.tsx` | 상단 요약 카드('이번 주말' 칸은 버튼: 누르면 이번 주말 조건 적용, 이슈 #68)와 '최근 새로 열린 자리' 카드 |
-| `lib/quick.mjs` | 첫 화면 빠른 조건 칩(이번 주말·다음 주말·수도권·4인 이상)과 '이번 주말' 날짜 범위(필터 '기간'과 같은 함수), 통계 페이지 링크(`stats-pages.json` 이 꺼지면 빈 목록). 칩은 필터 값을 그대로 읽고 쓴다. 요약 칸·칩·대안 칩은 방문 기록을 남기고 결과 위치로 스크롤(`App.tsx` `applyQuick`·`showResults`), 필터 막대 조작 중에는 움직이지 않는다 |
+| `components/Summary.tsx` | `WeekendHead`('이번 주말 N곳에 빈자리가 있어요'와 비공식 안내)와 `Summary`('최근 새로 열린 자리' 카드) |
+| `lib/quick.mjs` | 첫 화면 빠른 조건 칩(이번 주말·다음 주말·수도권·4인 이상)과 '이번 주말' 날짜 범위(필터 '기간'과 같은 함수), 접힌 조건 수, 통계 페이지 링크(`stats-pages.json` 이 꺼지면 빈 목록). 칩은 필터 값을 그대로 읽고 쓴다. 칩·대안 칩은 방문 기록을 남기고 결과 위치로 스크롤(`App.tsx` `applyQuick`·`showResults`), 필터 막대 조작 중에는 움직이지 않는다 |
 | `components/Price.tsx`, `Rate.tsx`, `Reviews.tsx` | 요금 표시(숙소 6.9만 · 야영 3만), 예약률 막대, 네이버 리뷰 배지 |
 | `index.html` | 메타·OG·JSON-LD, status.json 조기 요청(`window.__statusReq`), 글꼴 비동기 로드, GA4(supgaja.com 호스트에서만 동작) |
 | `public/track.js`, `lib/track.mjs` | GA4 전환 이벤트(이슈 #11). track.js는 GA를 쓰는 모든 페이지(index·faq·privacy·terms·정적 생성 페이지)에서 불러와 `affiliate_click`(`data-ga-item`을 단 숲나들e 링크만. partner=foresttrip, item=`data-ga-item` 값: 상세 팝업·정적 휴양림 페이지의 예약 버튼은 휴양림 이름, 앱 안내문·바닥글의 숲나들e 링크는 `site`, 빈 값도 `site`), `outbound_click`(그 밖 외부 링크. 휴양림 홈페이지도 여기. link_url은 쿼리 없이), `feedback_open`(공통 의견 버튼), `alert_signup`(alerts.js가 보내는 `alert_subscribe`를 받아 method=email·site와 함께 보냄)을 보낸다. 링크 이벤트는 가운데 버튼으로 새 탭에 연 경우(`auxclick`)도 센다. 검색 `search`(search_term은 이메일·전화번호를 지우고 40자까지, results)는 앱이 입력이 1.5초 멈춘 뒤 보낸다. 주소(`?q=`)로 들어온 처음 검색어는 사용자가 바꾸기 전까지 보내지 않고(`searchStep`), 같은 검색어를 연달아 보내지 않는다(`trackSearch`). 주소의 검색어 `q`는 GA로 보내지 않는다: `index.html`이 GA config 앞에서 q 뺀 page_location을 `gtag('set')`하고(config 매개변수로 넣으면 이후 hit에 첫 주소가 고정되므로 쓰지 않음), referrer meta(`strict-origin`)로 사이트 안 이동 때 다음 페이지 page_referrer에 q가 넘어가지 않게 하고, track.js가 불러올 때와 `pushState`·`replaceState`·`popstate` 때마다 q 뺀 주소로 `gtag('set', {page_location})`, 래퍼가 event에 page_location이 없고 주소에 q가 있으면 q 뺀 주소를 넣는다(다른 매개변수·해시는 글자 그대로). 검사 `scripts/track.test.mjs` |
@@ -165,6 +165,7 @@ Aside 브라우저 (월 1회, 수동, 숲나들e 로그인 필요)
 | 12-24 | #77 | 이슈 #51(컨설팅 9번): 휴양림 페이지에 객실 구성·정원별 요금표·예약 규칙·순위 한 줄, 지역 빈자리 페이지에 소제목·이동 경로·목록 구조 정보, 수집값 페이지에 '하루 두 번' 안내, `/rank/` 전국 쪽과 `/stats/` 상호 링크. 새 주소 없음. 유형 표는 '시설 안내'(상위 30곳)에서 모든 휴양림의 '객실 구성·요금표'로 옮김 |
 | 12-25 | (#79 PR) | 화면 정리: 목록 표는 감싼 영역(`.ftable-wrap`) 안에서만 가로로 넘김(폰 가로·태블릿), 높이 500px 이하에서는 검색 조건 고정 해제, `qa/qc.mjs` 가로 넘침 판정을 `clientWidth` 기준으로(`qa/overflow.mjs`), 달력 진하기 상한 32%→28%와 '곳' 글자색으로 대비 4.5:1 이상(`lib/heat.mjs`), 정적 휴양림 페이지의 '휴양림 홈페이지'는 예약 버튼과 같은 곳이면 생략. 통계 문구: '뺀 곳'은 전체 − 집계(받는 칸 100개 미만 + 숙소 예약 자료 없음), `/stats/` '이번 주말 예약가능' 산식(건수, 나눗셈 없음)과 기준 시각 표기 |
 | 12-30 | (#86·#87) | 추첨·미오픈 칸을 '완료'로 세던 것 수정, 다시 계산 스크립트와 틀린 주 안내. 지난 오픈 시각은 다음 회차로 계산(`policyInfo(p, 자료시각, 보는시각)`, 휴양림 페이지는 `/policy.mjs` 를 열 때 불러 다시 계산), 첫 화면에 비공식 안내 한 줄 |
+| 01-01 | (#90) | 첫 화면 위쪽 정리(R-20270101-47·48): 요약 카드 4개·마지막 갱신 줄·링크 줄·긴 알림 설명을 빼고 이번 주말 한 줄과 '조건 더보기'로, 머리글 메뉴에 순위·비교표를 옮김('예약 달력'은 머리글에서 '예약 일정'). '최근 새로 열린 자리' 카드는 유지(가로 막대만 가늘게). 알림 창에 보장 안내가 없어 알림 단추 곁에 한 줄을 둠. 로컬 측정 첫 휴양림 이름 위치 1440px 755→479, 375px 1181→672 |
 
 ### 가격순 정렬 규칙 (사용자와 합의)
 - 숙소와 야영장 요금을 섞어 비교하지 않는다.

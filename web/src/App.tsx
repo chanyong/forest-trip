@@ -8,9 +8,9 @@ import { useFavs } from './lib/favs';
 import { FavStrip } from './components/FavStrip';
 import { InstallBanner } from './components/InstallBanner';
 import { FilterBar } from './components/FilterBar';
-import { Summary } from './components/Summary';
+import { Summary, WeekendHead } from './components/Summary';
 import { StayAd } from './components/StayAd';
-import { TableView } from './components/TableView';
+import { SortSelect, TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
 import { loadNewer } from './lib/live.mjs';
@@ -62,10 +62,39 @@ function showResults(quick: HTMLElement | null, tabs: HTMLElement | null, count:
   if (!quick || !tabs) return;
   const sticky = document.querySelector<HTMLElement>('.filters');
   const covered = sticky && getComputedStyle(sticky).position === 'sticky' ? sticky.offsetHeight : 0; // PC 는 필터 막대가 위에 붙는다
-  const line = count?.offsetHeight ? count : tabs; // PC 는 결과 수가 탭 줄 안에 있다
+  const line = count ?? tabs; // 결과 수는 탭 줄 안에 있다
   const fromQuick = line.getBoundingClientRect().bottom - quick.getBoundingClientRect().top;
-  const top = fromQuick <= innerHeight / 2 ? quick.getBoundingClientRect().top : tabs.getBoundingClientRect().top - covered;
+  const top = (covered + fromQuick <= innerHeight / 2 ? quick : tabs).getBoundingClientRect().top - covered;
   scrollTo({ top: scrollY + top - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+// 머리글 링크. 넓은 화면은 한 줄로, 좁은 화면은 '메뉴' 하나로(CSS 960px 기준)
+function SiteMenu() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
+    const events = ['mousedown', 'touchstart', 'focusin'] as const; // focusin: 키보드로 밖에 나가면 닫는다
+    events.forEach((t) => document.addEventListener(t, outside));
+    document.addEventListener('keydown', esc);
+    return () => {
+      events.forEach((t) => document.removeEventListener(t, outside));
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  return (
+    <div className="menu" ref={box}>
+      <button type="button" ref={btn} className="menu-btn" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen((o) => !o)}>메뉴</button>
+      <nav id="site-menu" className={`menu-links${open ? ' open' : ''}`} aria-label="주요 메뉴">
+        <a href="/reservation/" title="예약 오픈·추첨 일정">예약 일정</a>
+        {STATS_LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+        <a className="faq-link" href="/faq.html" title="자주 묻는 질문">도움말</a>
+      </nav>
+    </div>
+  );
 }
 
 export default function App() {
@@ -226,7 +255,7 @@ export default function App() {
   );
   // 요약 칸·빠른 칩·대안 칩: 뒤로 가기로 되돌릴 수 있게 바꾸고 결과가 시작하는 곳을 보여 준다(이슈 #68)
   const quickRef = useRef<HTMLDivElement>(null);
-  const countRef = useRef<HTMLParagraphElement>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [jump, setJump] = useState(0);
   const applyQuick = (patch: Partial<Filters>) => {
@@ -253,6 +282,9 @@ export default function App() {
     if (moved) scrollBy({ top: moved, behavior: 'instant' });
   }, [favs]);
   const fewRows = alts.length > 0 && withHits.length > 0; // 빈 화면은 칩을 안내 상자 안에 둔다
+
+  // 알림 창(공통 모듈)에 없는 안내라 알림 단추 곁에 둔다
+  const alertNote = <p className="alert-note">알림은 예약을 보장하지 않아요. 도착했을 때는 마감됐을 수 있어요.</p>;
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!filters) return;
@@ -290,8 +322,7 @@ export default function App() {
               </span>
             );
           })()}
-          <a className="resv-link" href="/reservation/" title="예약 오픈·추첨 일정">예약 달력</a>
-          <a className="faq-link" href="/faq.html" title="자주 묻는 질문"><span aria-hidden>?</span><span className="faq-l">자주 묻는 질문</span><span className="faq-s">FAQ</span></a>
+          <SiteMenu />
           <button className="icon-btn" onClick={toggleTheme} aria-label="라이트/다크 모드 전환"><span aria-hidden>◐</span></button>
         </div>
       </header>
@@ -306,9 +337,11 @@ export default function App() {
         )}
         {!status && !error && (
           <div className="skeleton" aria-busy="true" aria-label="전국 휴양림 데이터를 불러오는 중">
-            <div className="sk-row">{[0, 1, 2, 3].map((i) => <div key={i} className="sk sk-stat" />)}</div>
-            <div className="sk sk-bar" />
-            <div className="sk sk-bar short" />
+            <div className="sk sk-hero" />
+            <div className="sk sk-filters" />
+            <div className="sk sk-quick" />
+            <div className="sk sk-recent" />
+            <div className="sk sk-tabs" />
             <div className="sk sk-panel" />
             <p className="fsub" style={{ textAlign: 'center' }}>전국 휴양림 데이터를 불러오는 중…</p>
           </div>
@@ -317,64 +350,57 @@ export default function App() {
           <>
             <FavStrip status={status} favs={favs} weekend={weekendRange(base.from, base.to, 0)} onOpen={openForest} />
             <InstallBanner />
-            <Summary status={status} changes={changes} meta={meta} onOpen={openForest}
-              weekend={weekendRange(base.from, base.to, 0)}
-              onWeekend={() => applyQuick({ ...weekendRange(base.from, base.to, 0), weekend: true })} />
-            <div className="basis-row">
-            <p className="basis">
-              <b>마지막 갱신 {new Date(status.generatedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b>
-              {' · '}출처 숲나들e 월별 예약현황 · 기준 1박 체크인 날짜, 하루 여러 번 갱신
-            </p>
-            <div className="morelinks">
-              {/* 좁은 화면은 머리글에 자리가 없어 여기 둔다 */}
-              <a className="resv-m" href="/reservation/">예약 달력 →</a>
-              {STATS_LINKS.length > 0 && <span className="hide-sm">지금 예약률이 높은 곳이 궁금하면:</span>}
-              {STATS_LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
-            </div>
-            </div>
-            <div className="quick" ref={quickRef}>
-              <p>전국 휴양림 빈자리를 모은 비공식 안내입니다</p>
-              <div className="quick-chips" role="group" aria-label="빠른 조건">
-                {quickChips(filters, base).map((c) => (
-                  <button key={c.key} type="button" className="chip" aria-pressed={c.pressed} onClick={() => applyQuick(c.patch)}>{c.label}</button>
-                ))}
-              </div>
-            </div>
+            <WeekendHead status={status} weekend={weekendRange(base.from, base.to, 0)} />
             <FilterBar
               favCount={favs.size}
               filters={filters}
               base={base}
               set={set}
               reset={() => setFilters({ ...base, view: filters.view })}
-              locate={locate}
-              hasOrigin={!!origin}
             />
-            <div className="tabs" ref={tabsRef} role="tablist" aria-label="보기 방식" onKeyDown={onTabKey}>
-              {VIEWS.map((v) => (
-                <button key={v.id} role="tab" id={`tab-${v.id}`} className={`v-${v.id}`} aria-selected={filters.view === v.id} aria-controls="view-panel"
-                  tabIndex={filters.view === v.id ? 0 : -1} onClick={() => set({ view: v.id })}>
-                  <span className="tab-ico" aria-hidden>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ICONS[v.id]}</svg>
-                  </span>
-                  {v.label}
-                </button>
-              ))}
-              <span className="count" aria-live="polite" aria-atomic="true">
-                조건에 맞는 휴양림 <b>{withHits.length}</b>곳 · 객실·날짜 <b>{withHits.reduce((n, r) => n + r.total, 0).toLocaleString()}</b>건
-              </span>
+            <div className="quick" ref={quickRef}>
+              <div className="quick-chips" role="group" aria-label="빠른 조건">
+                {quickChips(filters, base).map((c) => (
+                  <button key={c.key} type="button" className="chip" aria-pressed={c.pressed} onClick={() => applyQuick(c.patch)}>{c.label}</button>
+                ))}
+                <button type="button" className="chip" aria-pressed={!!origin} onClick={locate}><span aria-hidden>📍</span> 내 위치</button>
+              </div>
             </div>
-            <p className="mobile-count" ref={countRef} aria-live="polite" aria-atomic="true">
-              조건에 맞는 휴양림 <b>{withHits.length}</b>곳 · 객실·날짜 <b>{withHits.reduce((n, r) => n + r.total, 0).toLocaleString()}</b>건
-            </p>
-            <div className="alert-bar">
-              <span>원하는 자리가 없나요? 지금 조건(지역·휴양림·날짜·시설)에 새 빈자리가 생기면 이메일로 알려 드려요. 알림은 빈자리 소식일 뿐 예약을 보장하지 않으며, 추첨·경쟁 예약은 확률입니다.</span>
-              {!fewRows && <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>}
+            <Summary status={status} changes={changes} meta={meta} onOpen={openForest}
+              weekend={weekendRange(base.from, base.to, 0)} />
+            <div className="tabbar" ref={tabsRef}>
+              <div className="tabs" role="tablist" aria-label="보기 방식" onKeyDown={onTabKey}>
+                {VIEWS.map((v) => (
+                  <button key={v.id} role="tab" id={`tab-${v.id}`} className={`v-${v.id}`} aria-selected={filters.view === v.id} aria-controls="view-panel"
+                    tabIndex={filters.view === v.id ? 0 : -1} onClick={() => set({ view: v.id })}>
+                    <span className="tab-ico" aria-hidden>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ICONS[v.id]}</svg>
+                    </span>
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              <div className="tabtools">
+                <span className="count" ref={countRef} aria-live="polite" aria-atomic="true">
+                  <span className="sr-only">조건에 맞는 휴양림 </span><b>{withHits.length}</b>곳
+                </span>
+                {filters.view === 'table' && withHits.length > 0 && (
+                  <SortSelect sort={filters.sort} hasDist={withHits.some((r) => r.dist != null)} set={set} />
+                )}
+                {!fewRows && (
+                  <div className="alertbox">
+                    {alertNote}
+                    <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>
+                  </div>
+                )}
+              </div>
             </div>
             {fewRows && (
               <div className="alts" role="group" aria-label="조건을 바꿔 보기">
                 <span className="alts-k">조건을 하나만 바꾸면</span>
                 {altChips}
                 <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 이 조건 알림 받기</button>
+                {alertNote}
               </div>
             )}
             {filters.mine && favs.size === 0 && (
@@ -384,7 +410,7 @@ export default function App() {
             {withHits.length === 0 ? (
               <div className="panel empty">
                 <p><b>조건에 맞는 빈자리가 없습니다.</b></p>
-                <p className="fsub">기간을 넓히거나, 지역·상세 조건을 줄이거나, '대기 포함'을 켜 보세요.</p>
+                <p className="fsub">기간을 넓히거나, 지역이나 다른 조건을 줄이거나, '대기 포함'을 켜 보세요.</p>
                 {alts.length > 0 && (
                   <div className="alts center" role="group" aria-label="조건을 바꿔 보기">
                     <span className="alts-k">조건을 하나만 바꾸면</span>
@@ -411,6 +437,7 @@ export default function App() {
             </div>
           </>
         )}
+        {status && <p className="basis">출처 숲나들e 월별 예약현황 · 기준 1박 체크인 날짜, 하루 여러 번 갱신</p>}
         <footer>
           <p className="netlink"><a href="/network">운영자의 다른 서비스</a></p>
 
@@ -437,7 +464,7 @@ export default function App() {
             <a href="/forest/">휴양림별 빈자리</a>
             <a href="/about">소개</a>
             <a href="/vacancy/all/this-weekend/">이번 주말 빈자리</a>
-            <a href="/reservation/">예약 달력</a>
+            <a href="/reservation/">예약 일정</a>
             <a href="/faq.html">자주 묻는 질문</a>
             <a href="/privacy">개인정보처리방침</a>
             <a href="/terms">이용약관</a>
