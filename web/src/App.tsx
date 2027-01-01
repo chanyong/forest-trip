@@ -283,6 +283,9 @@ export default function App() {
   }, [favs]);
   const fewRows = alts.length > 0 && withHits.length > 0; // 빈 화면은 칩을 안내 상자 안에 둔다
 
+  // 알림 창(공통 모듈)에 없는 안내라 알림 단추 곁에 둔다
+  const alertNote = <p className="alert-note">알림은 예약을 보장하지 않아요. 도착했을 때는 마감됐을 수 있어요.</p>;
+
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!filters) return;
     const i = VIEWS.findIndex((v) => v.id === filters.view);
@@ -384,15 +387,20 @@ export default function App() {
                 {filters.view === 'table' && withHits.length > 0 && (
                   <SortSelect sort={filters.sort} hasDist={withHits.some((r) => r.dist != null)} set={set} />
                 )}
-                {!fewRows && <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>}
+                {!fewRows && (
+                  <div className="alertbox">
+                    {alertNote}
+                    <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 빈자리 알림 받기</button>
+                  </div>
+                )}
               </div>
             </div>
-            <p className="alert-note">알림은 예약을 보장하지 않아요. 도착했을 때는 마감됐을 수 있어요.</p>
             {fewRows && (
               <div className="alts" role="group" aria-label="조건을 바꿔 보기">
                 <span className="alts-k">조건을 하나만 바꾸면</span>
                 {altChips}
                 <button className="alert-btn" onClick={() => askAlert('bar')}><span aria-hidden>🔔</span> 이 조건 알림 받기</button>
+                {alertNote}
               </div>
             )}
             {filters.mine && favs.size === 0 && (
@@ -402,7 +410,7 @@ export default function App() {
             {withHits.length === 0 ? (
               <div className="panel empty">
                 <p><b>조건에 맞는 빈자리가 없습니다.</b></p>
-                <p className="fsub">기간을 넓히거나, 지역·상세 조건을 줄이거나, '대기 포함'을 켜 보세요.</p>
+                <p className="fsub">기간을 넓히거나, 지역이나 다른 조건을 줄이거나, '대기 포함'을 켜 보세요.</p>
                 {alts.length > 0 && (
                   <div className="alts center" role="group" aria-label="조건을 바꿔 보기">
                     <span className="alts-k">조건을 하나만 바꾸면</span>
@@ -456,7 +464,7 @@ export default function App() {
             <a href="/forest/">휴양림별 빈자리</a>
             <a href="/about">소개</a>
             <a href="/vacancy/all/this-weekend/">이번 주말 빈자리</a>
-            <a href="/reservation/">예약 달력</a>
+            <a href="/reservation/">예약 일정</a>
             <a href="/faq.html">자주 묻는 질문</a>
             <a href="/privacy">개인정보처리방침</a>
             <a href="/terms">이용약관</a>

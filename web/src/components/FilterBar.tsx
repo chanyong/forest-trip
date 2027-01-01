@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { addDaysISO, FLAG_LABELS, RATE_CONDS, SIDOS, type Filters, type Kind } from '../lib/data';
 import { MultiSelect, Select } from './Dropdown';
 import { anyConditionOn, hiddenOnCount, weekendRange } from '../lib/quick.mjs';
@@ -61,6 +61,15 @@ export function FilterBar({ filters: f, base, set, reset, favCount }: Props) {
 
   const on = hiddenOnCount(f, narrow);
 
+  // 위에 붙었을 때만 그림자: 막대 바로 앞의 1px 표식이 화면 위로 나가면 붙은 것이다
+  const mark = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(mark.current!);
+    return () => io.disconnect();
+  }, []);
+
   const peopleField = (
     <Select id="f-people" label="인원" value={people} options={peopleOpts}
       onChange={(v) => { const [n, max] = v.split('-').map(Number); set({ people: n, pmax: max }); }} />
@@ -73,7 +82,9 @@ export function FilterBar({ filters: f, base, set, reset, favCount }: Props) {
   );
 
   return (
-    <section className={`filters${more ? ' more' : ''}`} aria-label="검색 조건">
+    <>
+    <div ref={mark} className="filters-mark" aria-hidden />
+    <section className={`filters${more ? ' more' : ''}${stuck ? ' stuck' : ''}`} aria-label="검색 조건">
       <div className="frow">
         <MultiSelect label="지역" options={SIDO_OPTS} value={f.sidos} onChange={(v) => set({ sidos: v })} allLabel="전국" />
         <div className="field date">
@@ -119,5 +130,6 @@ export function FilterBar({ filters: f, base, set, reset, favCount }: Props) {
         <Select id="f-wd" label="평일예약률" value={f.wdRate} options={RATE_CONDS} onChange={(v) => set({ wdRate: v })} />
       </div>
     </section>
+    </>
   );
 }
