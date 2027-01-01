@@ -282,7 +282,8 @@ test('빌드: 켜져 있으면 전체 휴양림 표와 sitemap·llms·내부 링
   const [sitemap, llms, insights, forests] = b.all;
   assert.match(sitemap, /supgaja\.com\/stats\/</);
   assert.match(llms, /\]\(https:\/\/supgaja\.com\/stats\/\)/);
-  for (const page of [insights, forests]) assert.equal(page.match(/href="\/stats\/"/g)?.length, 1);
+  // 공통 머리글의 메뉴(이슈 #93)는 빼고 본문의 링크만 본다
+  for (const page of [insights, forests]) assert.equal(page.replace(/<header class="top">[\s\S]*?<\/header>/, '').match(/href="\/stats\/"/g)?.length, 1);
 });
 
 test('빌드: 세 통계 화면에 같은 메뉴가 있고 지금 화면이 표시된다', (t) => {

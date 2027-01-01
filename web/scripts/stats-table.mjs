@@ -172,7 +172,7 @@ const STYLE = `
 .stats-ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .stats-ctl[hidden]{display:none}
 .stats-ctl .presets{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}
-.presets .btn{border-color:var(--brand);color:var(--brand);border-radius:999px}
+.presets .btn{border-color:var(--line-strong);color:var(--brand);border-radius:999px}
 .presets .btn[aria-pressed="true"]{background:#1f5f3f;border-color:#1f5f3f;color:#fff}
 .stats-ctl label{display:flex;flex-direction:column;gap:2px;font-size:.8rem;color:var(--ink-2);flex:1 1 140px}
 .stats-ctl select,.stats-ctl input{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:1rem}
@@ -181,23 +181,32 @@ const STYLE = `
 .stats-wrap{overflow-x:auto;scroll-padding-left:10em}
 .stats table{overflow:visible;font-variant-numeric:tabular-nums;border-collapse:separate;border-spacing:0;font-size:.82rem;overflow-wrap:normal}
 .stats th,.stats td{padding:7px 5px}
-.stats thead th{background:var(--brand-soft)}
+.stats thead th{background:var(--surface-2)}
 .stats td .bar{min-width:56px}
 @media (min-width:1200px){.stats table{font-size:.92rem}.stats th,.stats td{padding:8px 10px}}
 .stats td[data-col="region"],.stats td[data-col="type"]{white-space:nowrap}
 .stats thead th{vertical-align:bottom}
-.stats thead .fsub{display:block;color:var(--ink-2);font-weight:400;font-size:.72rem}
+.stats thead .fsub{display:block;color:var(--ink-2);font-weight:400;font-size:.76rem}
 .stats tr>:first-child{position:sticky;left:0;z-index:1;min-width:9.5em;border-right:1px solid var(--line);overflow-wrap:anywhere}
 .stats tbody th{background:var(--surface);font-size:inherit;color:inherit;font-weight:400;border-bottom:1px solid var(--line)}
 .stats tbody tr:last-child>*{border-bottom:0}
 .stats .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stats thead th.n{white-space:normal}
-.stats td .fsub{display:block;font-size:.72rem}
+.stats td .fsub{display:block;font-size:.76rem}
+.stats tbody th .fsub>a:only-child{display:inline-flex;font-size:.76rem}
+.stats tbody tr:hover>*{background:color-mix(in srgb,var(--brand-soft) 45%,var(--surface))}
+.stats th[aria-sort] button{color:var(--brand)}
 .stats[data-kind="lodging"] [data-k="02"],.stats[data-kind="camp"] [data-k="01"]{display:none}
 .stats thead button{display:block;width:100%;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
 .stats thead button:focus-visible,.stats-wrap:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .stats th[aria-sort="ascending"] button::after{content:"▲"}
 .stats th[aria-sort="descending"] button::after{content:"▼"}
+@media (max-width:900px){
+.stats thead th.n,.stats thead .fsub{white-space:nowrap}
+.stats-count::after{content:" · 표를 옆으로 밀면 더 보입니다 →"}
+.stats-wrap{animation:stats-edge linear;animation-timeline:scroll(self inline)}
+}
+@keyframes stats-edge{0%,96%{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}100%{-webkit-mask-image:none;mask-image:none}}
 `;
 
 /** 만들 페이지, 다른 페이지에 넣을 링크 한 줄, llms.txt 줄. 꺼져 있으면 모두 비어 있다 */

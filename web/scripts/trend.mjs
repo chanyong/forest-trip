@@ -51,8 +51,8 @@ function chart(pts, label, unit) {
   return `<figure class="trend"><figcaption>${label} <span class="fsub">최고 ${max.toLocaleString()}${unit}</span></figcaption>`
     + `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${desc}">`
     + `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="var(--line-strong)" stroke-width="1"/>${lines}${dot}`
-    + `<text x="${L}" y="${H - 4}" font-size="10" fill="var(--ink-3)">${md(pts[0].date)}</text>`
-    + `<text x="${W - R}" y="${H - 4}" font-size="10" fill="var(--ink-3)" text-anchor="end">${md(pts[lastI].date)}</text></svg></figure>`;
+    + `<text x="${L}" y="${H - 4}" font-size="13" fill="var(--ink-3)">${md(pts[0].date)}</text>`
+    + `<text x="${W - R}" y="${H - 4}" font-size="13" fill="var(--ink-3)" text-anchor="end">${md(pts[lastI].date)}</text></svg></figure>`;
 }
 
 // kinds: 이 휴양림이 가진 시설 유형 ['01','02'], kindName: 이름 함수

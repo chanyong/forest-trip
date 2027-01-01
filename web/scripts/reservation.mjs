@@ -6,6 +6,7 @@
 //  - 공립·사립 오픈 규칙은 수집한 예약정책 값을 policy.mjs 로 계산한다(손으로 옮기지 않는다).
 //  - '공식' 표현, 광고·제휴·예약 대행 표현, 미결제분 선착순 풀림 알림 안내는 넣지 않는다.
 import { REBUILD_LINE } from './stats-pages.mjs';
+import { tagLinks } from './site-shell.mjs';
 import { policyInfo } from '../src/lib/policy.mjs';
 
 /** 사람이 숲나들e 안내·산림청 자료를 읽고 확인한 날 */
@@ -128,8 +129,8 @@ export function calendarRows(c, groups) {
     for (const g of groups) {
       if (g.cycle !== 'MON') continue;
       const date = `${y}-${pad(m)}-${pad(g.day)}`;
-      const names = g.forests.slice(0, 4).map((f) => `<a href="${forestUrl(f)}">${esc(f.name)}</a>`).join(' · ');
-      add(date, `<b>${g.forests.length}곳</b> ${next}월 예약 오픈 <span class="fsub">${esc(hm(g.time))}</span><div class="fsub">${names}${g.forests.length > 4 ? ` 외 ${g.forests.length - 4}곳` : ''}</div>`);
+      const names = tagLinks(g.forests.slice(0, 4).map((f) => `<a href="${forestUrl(f)}">${esc(f.name)}</a>`));
+      add(date, `<b>${g.forests.length}곳</b> ${next}월 예약 오픈 <span class="fsub">${esc(hm(g.time))}</span><div class="fsub tags">${names}${g.forests.length > 4 ? ` 외 ${g.forests.length - 4}곳` : ''}</div>`);
     }
   }
   if (todayISO <= DEC_CASE.validThrough) {
@@ -165,11 +166,11 @@ export function buildReservationGuide(c) {
   const link = (s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`;
   const [[y1, m1], [y2, m2]] = monthsFrom(c.todayISO);
 
-  const calHtml = cal.length ? `<div style="overflow-x:auto"><table><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody>
+  const calHtml = cal.length ? `<div style="overflow-x:auto"><table class="cal"><thead><tr><th>날짜</th><th>내용</th></tr></thead><tbody>
 ${cal.map((r) => `<tr><td style="white-space:nowrap"><b>${esc(mdw(r.date))}</b></td><td>${r.cells.join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">')}</td></tr>`).join('\n')}
 </tbody></table></div>` : '<p>오늘 이후 이번 달·다음 달에 계산된 일정이 없습니다.</p>';
 
-  const groupHtml = groups.map((g) => `<tr><td>${g.rule ? esc(g.rule) : '<b>확인 필요</b><div class="fsub">수집한 예약정책 값으로 규칙을 설명하지 못했습니다. 현재 예약 가능한 마지막 날만 휴양림 페이지에 표시합니다.</div>'}</td><td><span class="num">${g.forests.length}</span>곳<details><summary class="fsub">휴양림 보기</summary><p class="fsub" style="line-height:1.9">${g.forests.map((f) => `<a href="${c.forestUrl(f)}">${esc(f.name)}</a>`).join(' · ')}</p></details></td></tr>`).join('\n');
+  const groupHtml = groups.map((g) => `<tr><td>${g.rule ? esc(g.rule) : '<b>확인 필요</b><div class="fsub">수집한 예약정책 값으로 규칙을 설명하지 못했습니다. 현재 예약 가능한 마지막 날만 휴양림 페이지에 표시합니다.</div>'}</td><td><span class="num">${g.forests.length}</span>곳<details><summary class="fsub">휴양림 보기</summary><p class="fsub tags">${tagLinks(g.forests.map((f) => `<a href="${c.forestUrl(f)}">${esc(f.name)}</a>`))}</p></details></td></tr>`).join('\n');
 
   const peakRows = PEAK.map((y) => `<tr><td><b>${y.year}</b><div class="fsub">${esc(BASIS[y.basis])}</div></td><td><span class="num">${fmt(y.overall)}</span></td><td>${fmt(y.room)}</td><td>${fmt(y.camp)}</td><td>${esc(y.topRoom.name)}<div class="fsub">${fmt(y.topRoom.rate)}대 1</div></td><td>${y.forests.map(([n, r]) => `${esc(n)} ${fmt(r)}`).join('<br>')}</td></tr>`).join('\n');
   const periodRows = PEAK.map((y) => `<li><b>${y.year}</b>: 성수기 ${esc(y.period)}${y.apply ? `, 추첨 신청 ${esc(y.apply)}` : ', 추첨 신청 기간은 확인 못 함'}</li>`).join('');

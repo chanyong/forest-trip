@@ -212,7 +212,7 @@ test('빌드: 페이지·sitemap·llms·내부 링크가 생기고 새 주소는
   assert.ok(insights.indexOf('href="/rank/weekend/"') > insights.indexOf('마감률이 높은 휴양림 10곳'));
   assert.ok(insights.indexOf('href="/rank/weekend/"') < insights.indexOf('<h2>수집 이력</h2>'));
   assert.match(vacancy, /href="\/rank\/weekend\/gangwon\/"/);
-  assert.doesNotMatch(b.read('vacancy/gangwon/this-weekend/index.html'), /\/rank\//);
+  assert.doesNotMatch(b.read('vacancy/gangwon/this-weekend/index.html').replace(/<header class="top">[\s\S]*?<\/header>/, ''), /\/rank\//); // 공통 머리글의 메뉴(이슈 #93)는 빼고 본문의 링크만 본다
 });
 
 test('빌드: enabled 가 false 면 /rank/ 가 어디에도 없다', (t) => {

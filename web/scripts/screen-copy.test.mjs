@@ -116,3 +116,10 @@ test('빌드: 정적 휴양림 페이지는 예약 버튼과 같은 곳을 여�
   }
   assert.ok(checked > 100, `${checked}`);
 });
+
+test('손으로 쓴 페이지에는 공통 머리글·모양이 들어갈 자리가 있다(이슈 #93)', () => {
+  for (const f of ['about', 'faq', 'privacy', 'terms', '404']) {
+    const h = fs.readFileSync(path.join(WEB, `public/${f}.html`), 'utf8');
+    for (const mark of ['<!--SITE_HEAD-->', '<!--SITE_HEADER-->']) assert.equal(h.split(mark).length, 2, `${f}.html ${mark}`);
+  }
+});
