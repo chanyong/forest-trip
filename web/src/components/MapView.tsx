@@ -75,7 +75,7 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
         (r.forest.naver ? ` <small>· 네이버 ${r.forest.naver.s ? '★' + r.forest.naver.s.toFixed(2) + ' ' : ''}리뷰 ${compactNum(r.forest.naver.v)}</small>` : '') + '<br/>' +
         `가능 ${r.total}건 · 가장 가까운 날 ${first}` +
         (r.prices.length ? `<br/><small>${r.prices[0].from ? '조건에 맞는 객실 주말' : '주말 평균'} ${r.prices.map((p) => `${kindName(p.kind)} ${fmtWon(p.won)}${p.from ? '부터' : ''}`).join(' · ')}</small>` : '') +
-        (r.rate.we != null ? `<br/><small>예약률 주말 ${r.rate.we}% · 평일 ${r.rate.wd ?? '-'}%</small>` : ''),
+        (r.rate.we != null ? `<br/><small>${r.rate.kind ? kindName(r.rate.kind) + ' ' : ''}예약률 주말 ${r.rate.we}% · 평일 ${r.rate.wd ?? '-'}%</small>` : ''),
       );
       const mk = new maplibregl.Marker({ element: el }).setLngLat([r.forest.lng!, r.forest.lat!]).setPopup(popup).addTo(m);
       el.tabIndex = -1; // 키보드 초점은 옆 목록으로만 받는다
@@ -110,6 +110,8 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
       review: (a: ForestResult, b: ForestResult) => reviewTotal(b.forest) - reviewTotal(a.forest),
       price: (a: ForestResult, b: ForestResult) => byPrice(a, b) || b.total - a.total,
     }[order]);
+  // 머리 숫자는 목록의 '곳'과 같은 대상(빈자리 있는 곳)을 센다. 빈자리 없는 곳은 따로 적는다(이슈 #101)
+  const inViewEmpty = inView.filter((r) => !r.total).length;
 
   const focus = (r: ForestResult) => {
     setSel(r.forest.id);
@@ -122,7 +124,7 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
         <div className="map" ref={box} />
         <div className="mapside">
           <div className="hd">
-            <span>지도 영역 안 <b>{inView.length}</b>곳</span>
+            <span>지도 영역 안 <b>{inView.length - inViewEmpty}</b>곳{inViewEmpty > 0 && <small>빈자리 없음 {inViewEmpty}곳</small>}</span>
             <select aria-label="목록 정렬" value={order} onChange={(e) => setOrder(e.target.value as Order)}>
               <option value="count">빈자리 많은 순</option>
               <option value="rate">주말 예약률 높은 순</option>

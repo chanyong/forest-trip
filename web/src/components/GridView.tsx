@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   addDaysISO, cellClass, diffISO, dow, DOW, fmtWon, goodsPasses, holidayName, isoOf, statusLabel, statusShort,
@@ -18,9 +18,11 @@ type Row =
   | { t: 'g'; r: ForestResult; g: Goods; hits: Set<number> };
 
 // 모바일에서는 이름 열을 좁혀 날짜 칸이 더 보이게 한다
-const NAME_W = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 640px)').matches ? 150 : 300;
+const NARROW = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 640px)').matches;
+const NAME_W = NARROW ? 150 : 300;
 const CELL_W = 34;
 const ROW_H = 28;
+const HEAD_H = NARROW ? ROW_H * 2 : ROW_H; // 휴대폰의 휴양림 줄은 이름 줄 + 요금·빈자리 수 줄
 
 
 export function GridView({ results, status, filters, onOpen }: Props) {
@@ -51,9 +53,11 @@ export function GridView({ results, status, filters, onOpen }: Props) {
   const v = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_H,
+    estimateSize: (i) => (rows[i]?.t === 'f' ? HEAD_H : ROW_H),
     overscan: 12,
   });
+  // 줄 높이가 두 가지라, 줄 구성이 바뀌면 위치를 다시 잰다
+  useLayoutEffect(() => v.measure(), [v, rows]);
 
   const template = `${NAME_W}px repeat(${cols.length}, ${CELL_W}px)`;
   const width = NAME_W + cols.length * CELL_W;
@@ -123,11 +127,17 @@ export function GridView({ results, status, filters, onOpen }: Props) {
                 const style = { position: 'absolute' as const, top: 0, left: 0, width, transform: `translateY(${vi.start}px)`, gridTemplateColumns: template };
                 if (row.t === 'f') {
                   const f = row.r.forest;
+                  const name = (
+                    <>
+                      <button onClick={() => toggle(f.id)} aria-label="접기/펼치기">{collapsed.has(f.id) ? '▸' : '▾'}</button>
+                      <button onClick={() => onOpen(f.id)}>{f.name}</button>
+                    </>
+                  );
                   return (
                     <div key={'f' + f.id} className="grow-f" style={style}>
+                      {NARROW && <div className="gtitle"><div className="gname forest" title={f.name}>{name}</div></div>}
                       <div className="gname forest" title={f.name}>
-                        <button onClick={() => toggle(f.id)} aria-label="접기/펼치기">{collapsed.has(f.id) ? '▸' : '▾'}</button>
-                        <button onClick={() => onOpen(f.id)}>{f.name}</button>
+                        {!NARROW && name}
                         <span className="fsub">{row.n}</span>
                         <Price prices={row.r.prices} />
                       </div>

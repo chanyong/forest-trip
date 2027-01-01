@@ -1,5 +1,6 @@
 // 수집 데이터 타입, 날짜 유틸, 필터 계산
 import holidays from './holidays.json';
+import { rateOf } from './rate.mjs';
 export type Kind = '01' | '02'; // 01 숙소, 02 야영장
 
 export interface Goods {
@@ -253,19 +254,8 @@ export const RATE_CONDS: { value: RateCond; label: string }[] = [
   { value: 'l50', label: '50% 미만' },
   { value: 'l30', label: '30% 미만' },
 ];
-export interface Rate { we: number | null; wd: number | null } // 0~100, 표본이 적으면 null
-const MIN_SAMPLE = 10;
-
-// 고른 시설(숙소/야영장)만 합쳐서 예약률을 낸다
-export function rateOf(fo: Forest, kinds: Kind[]): Rate {
-  const we = [0, 0], wd = [0, 0];
-  for (const [k, v] of Object.entries(fo.booking || {}) as [Kind, { we: number[]; wd: number[] }][]) {
-    if (kinds.length && !kinds.includes(k)) continue;
-    we[0] += v.we[0]; we[1] += v.we[1]; wd[0] += v.wd[0]; wd[1] += v.wd[1];
-  }
-  const pct = ([a, b]: number[]) => (b >= MIN_SAMPLE ? Math.round((a / b) * 100) : null);
-  return { we: pct(we), wd: pct(wd) };
-}
+export interface Rate { we: number | null; wd: number | null; kind: Kind | null } // 0~100, 표본이 적으면 null. kind = 어느 시설의 값인지
+export { rateOf };
 
 const ratePasses = (v: number | null, c: RateCond) => {
   if (!c) return true;
