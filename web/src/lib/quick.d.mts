@@ -4,3 +4,5 @@ export interface QuickChip { key: 'w0' | 'w1' | 'capital' | 'p4'; label: string;
 export function quickChips(f: Filters, base: Filters): QuickChip[];
 export function changesFilters(f: Filters, patch: Partial<Filters>): boolean;
 export function statsLinks(config: { enabled: boolean }): { href: string; label: string }[];
+export function hiddenOnCount(f: Filters, narrow: boolean): number;
+export function anyConditionOn(f: Filters, base: Filters): boolean;

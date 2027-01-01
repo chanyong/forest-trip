@@ -19,6 +19,18 @@ interface Props {
 
 const PAGE = 30; // 첫 화면 DOM을 가볍게(더 보기로 30곳씩 추가)
 
+// 탭 줄의 정렬. 목록 머리의 열 정렬과 같은 filters.sort 를 쓴다
+export function SortSelect({ sort, hasDist, set }: { sort: Filters['sort']; hasDist: boolean; set: Props['set'] }) {
+  return (
+    <label className="field sel sortsel">
+      <span>정렬</span>
+      <select value={sort === 'dist' && !hasDist ? 'date' : sort} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}>
+        {SORTS.filter((o) => o.value !== 'dist' || hasDist).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function DateChips({ idx, start, max = 10, isNew }: { idx: number[]; start: string; max?: number; isNew?: (i: number) => boolean }) {
   const shown = idx.slice(0, max);
   return (
@@ -63,16 +75,6 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
 
   return (
     <div className="panel">
-      <div className="grid-tools">
-        <span>휴양림 {rows.length}곳</span>
-        <span className="sp" />
-        <label className="field sel">
-          <span>정렬</span>
-          <select value={filters.sort === 'dist' && !hasDist ? 'date' : filters.sort} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}>
-            {SORTS.filter((o) => o.value !== 'dist' || hasDist).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </label>
-      </div>
       <div className="ftable-wrap">
       <table className="ftable">
         <thead>

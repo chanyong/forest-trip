@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { changesFilters, quickChips, statsLinks, weekendRange } from '../src/lib/quick.mjs';
+import { anyConditionOn, changesFilters, hiddenOnCount, quickChips, statsLinks, weekendRange } from '../src/lib/quick.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 2026-12-24 는 목요일
@@ -67,6 +67,34 @@ test('바뀌는 값이 없으면 방문 기록을 남기지 않도록 알려 준
 test('통계 링크는 설정이 꺼지면 없다', () => {
   assert.deepEqual(statsLinks({ enabled: true }).map((l) => l.href), ['/rank/', '/stats/']);
   assert.deepEqual(statsLinks({ enabled: false }), []);
+});
+
+const full = {
+  ...base, view: 'table', nights: 1, types: [], kinds: [], flags: [], wait: false, mine: false,
+  q: '', weRate: '', wdRate: '', sort: 'date',
+};
+
+test('접힌 조건 수: 처음에는 0, 켠 항목마다 1씩 센다', () => {
+  assert.equal(hiddenOnCount(full, false), 0);
+  assert.equal(hiddenOnCount(full, true), 0);
+  const on = { nights: 2, weekend: true, wait: true, mine: true, types: ['국립', '공립'], kinds: ['01'], flags: ['d'], weRate: 'x', wdRate: 'x' };
+  for (const [k, v] of Object.entries(on)) assert.equal(hiddenOnCount({ ...full, [k]: v }, false), 1, k);
+  assert.equal(hiddenOnCount({ ...full, ...on }, false), 9);
+});
+
+test('접힌 조건 수: 인원·검색은 좁은 화면에서만 접혀 있어 그때만 센다', () => {
+  for (const patch of [{ people: 4 }, { pmax: 3 }, { q: '산' }]) {
+    assert.equal(hiddenOnCount({ ...full, ...patch }, false), 0);
+    assert.equal(hiddenOnCount({ ...full, ...patch }, true), 1);
+  }
+});
+
+test('초기화는 조건이 하나라도 켜지면 보이고, 보기 방식·정렬만 바꾸면 보이지 않는다', () => {
+  assert.equal(anyConditionOn(full, full), false);
+  assert.equal(anyConditionOn({ ...full, view: 'map', sort: 'name' }, full), false);
+  for (const patch of [{ sidos: ['1'] }, { from: '2026-12-25' }, { to: '2026-12-26' }, { people: 4 }, { q: '산' }, { nights: 2 }, { mine: true }]) {
+    assert.equal(anyConditionOn({ ...full, ...patch }, full), true, Object.keys(patch)[0]);
+  }
 });
 
 // 홈의 JS 없이 읽히는 본문(HOME_STATIC)을 임시 폴더에 빌드해 본다

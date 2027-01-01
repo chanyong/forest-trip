@@ -43,5 +43,5 @@ test('사이트맵에 보기 방식만 다른 주소가 없다', () => {
 });
 
 test('머리글·바닥글 메뉴에 예약 달력 링크', () => {
-  assert.equal(read('../src/App.tsx').match(/href="\/reservation\/"/g).length, 3); // 머리글(넓은 화면)·갱신 줄(좁은 화면)·바닥글
+  assert.equal(read('../src/App.tsx').match(/href="\/reservation\/"/g).length, 2); // 머리글 메뉴(좁은 화면은 '메뉴' 안)·바닥글
 });
