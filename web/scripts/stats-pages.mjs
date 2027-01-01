@@ -234,6 +234,13 @@ a.point:hover,a.point:focus-visible{border-color:var(--brand)}
 .weeks li>a::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .weeks li>a:focus-visible{color:var(--brand);text-decoration-color:currentColor}
 .weeks .v{display:block;font-size:1.5rem;font-weight:800;color:var(--brand)}
+.points.big{gap:0;border-radius:16px;overflow:hidden;background:var(--brand);padding:8px}
+.points.big .point{background:var(--brand);color:var(--surface);border:0;border-radius:10px}
+.points.big .point .k,.points.big .point .s,.points.big .point .v{color:var(--surface)}
+.points.big .point .v{font-size:3rem;letter-spacing:-.03em;line-height:1.15}
+.points.big a.point:hover .k,.points.big a.point:focus-visible .k{text-decoration:underline}
+.points.big a.point:focus-visible{outline:2px solid var(--surface);outline-offset:-4px}
+@media (max-width:600px){.points.big .point .v{font-size:2.4rem}}
 .stats-notice{margin-top:12px;padding:4px 20px 12px;background:var(--surface-2);border-radius:12px;font-size:.9rem;color:var(--ink-2)}
 .stats-notice h2{font-size:1.05rem;margin:16px 0 8px;color:var(--ink)}
 .stats-notice ul{padding-left:20px;margin:0}

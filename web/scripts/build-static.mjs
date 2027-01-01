@@ -28,6 +28,7 @@ import { splitForests } from '../src/lib/forest-pages.mjs';
 import { buildCuration } from './curation.mjs';
 import { buildReservationGuide } from './reservation.mjs';
 import { statsEnabled, ratingEnabled, readWeekly, REBUILD_LINE, statsMenu, STATS_CSS } from './stats-pages.mjs';
+import { DASH_CSS } from './dash.mjs';
 import { buildWeeklyPages } from './weekly-report.mjs';
 import { buildRankPages, latestNaverAt } from './rank-pages.mjs';
 import { buildStatsPage } from './stats-table.mjs';
@@ -256,7 +257,7 @@ ul.flist li:has(>a):hover{border-color:var(--brand)}
 @media (min-width: 1024px) { .netband ul { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .netband ul a { transition: none; } .netband ul a:hover { transform: none; } }
 @media (max-width:600px){h1{font-size:1.4rem}h2{margin-top:32px}th,td{padding:8px}.hide-sm{display:none}.rank{font-size:.82rem}.rank th,.rank td{padding:8px 5px}.card{flex-basis:45%}.cards>.card{flex-basis:45%!important}.chips a{min-height:40px}.tags{gap:4px}.tags a{min-height:34px;padding:0 9px;font-size:.78rem}table{font-size:.85rem}td>div[data-d],td>div[data-d]~div.fsub{display:block;margin:0;padding:1px 0;border:0}table:has(td>div[data-d]) td:first-child{width:7.6em}.cal th,.cal td{padding:8px 6px}.cal td:first-child{width:4.6em}.fsub>a:only-child[href^="/?forest="]{margin-top:2px;padding:0 8px}}
-@media (pointer:coarse),(max-width:960px){.chips a,.tags a,.weeknav a,.fsub>a:only-child[href^="/?forest="]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}details>summary{min-height:44px}ul.flist a{min-height:44px}ul.weeks li>a{display:inline-flex;align-items:center;min-height:44px}.crumb a{display:inline-flex;align-items:center;min-height:44px;min-width:24px;margin-right:-6px}}
+@media (pointer:coarse),(max-width:960px){.chips a,.tags a,.weeknav a,.fsub>a:only-child[href^="/?forest="]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}details>summary{min-height:44px}ul.flist a{min-height:44px}ul.weeks li>a{display:inline-flex;align-items:center;min-height:44px}.crumb a{display:inline-flex;align-items:center;min-height:44px;min-width:24px;justify-content:center}}
 .meta-line{margin:6px 0 0;font-size:.88rem;color:var(--ink-2)}
 .basisbox{margin-top:40px;border-top:1px solid var(--line)}
 .basisbox>summary{display:flex;align-items:center;min-height:48px;cursor:pointer;font-weight:700;color:var(--brand)}
@@ -673,7 +674,7 @@ write('reservation', page({ urlPath: resv.urlPath, title: resv.title, descriptio
 // 세 통계 화면은 넓은 틀과 같은 메뉴를 쓴다(이슈 #83). 메뉴는 만든 화면만 가리킨다
 const statsLinks3 = [[weekly, '/weekly/', '주간 리포트'], [ranks, '/rank/', '순위'], [statsTable, '/stats/', '비교표']]
   .filter(([x]) => x.pages.length).map(([, p, label]) => ({ path: p, label }));
-const statsHtml = (p) => page({ ...p, css: STATS_CSS, body: statsMenu(statsLinks3, p.urlPath) + p.body });
+const statsHtml = (p) => page({ ...p, css: STATS_CSS + DASH_CSS, body: statsMenu(statsLinks3, p.urlPath) + p.body });
 for (const p of weekly.pages) write(p.urlPath.slice(1, -1), statsHtml(p));
 for (const p of ranks.pages) write(p.urlPath.slice(1, -1), statsHtml(p)); // 상시 순위(이슈 #64)
 
