@@ -143,15 +143,17 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                 </td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                   {r.dist != null && <div className="fsub">{r.dist.toFixed(0)}km</div>}
-                  <button className="alert-btn row-alert" aria-label={`${f.name} 이 날짜 빈자리 알림 받기`} title="지금 고른 날짜·조건에 빈자리가 나면 이메일로 알려 드려요(예약 보장 아님)" onClick={() => onAlert(f)}>
-                    <span aria-hidden>🔔</span> 빈자리 알림
-                  </button>
-                  <button className="expand preview" aria-label={`${f.name} 빠른 보기(객실 현황·지도)`} onClick={() => onOpen(f.id)}>빠른 보기</button>
-                  {r.total > 0 && (
-                    <button className="expand" aria-expanded={isOpen} aria-label={`${f.name} 객실별 날짜 ${isOpen ? '접기' : '보기'}`} onClick={() => setOpen((s) => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}>
-                      {isOpen ? '접기' : '객실별'}
+                  <div className="row-acts">
+                    <button className="alert-btn row-alert" aria-label={`${f.name} 이 날짜 빈자리 알림 받기`} title="지금 고른 날짜·조건에 빈자리가 나면 이메일로 알려 드려요(예약 보장 아님)" onClick={() => onAlert(f)}>
+                      <span aria-hidden>🔔</span> 빈자리 알림
                     </button>
-                  )}
+                    <button className="expand preview" aria-label={`${f.name} 빠른 보기(객실 현황·지도)`} onClick={() => onOpen(f.id)}>빠른 보기</button>
+                    {r.total > 0 && (
+                      <button className="expand" aria-expanded={isOpen} aria-label={`${f.name} 객실별 날짜 ${isOpen ? '접기' : '보기'}`} onClick={() => setOpen((s) => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}>
+                        {isOpen ? '접기' : '객실별'}
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             );

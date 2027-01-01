@@ -665,9 +665,12 @@ main.wrap { padding-top: 16px; }
 .narrow-opts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---- 결과 행 알림 버튼·'78일' 설명 (이슈 #50) ---- */
-.row-alert { height: 30px; margin-top: 6px; font-size: 12px; }
-.ftable td:last-child .row-alert { margin-top: 0; }
-@media (max-width: 640px) { .row-alert { min-height: 44px; } }
+/* 행 끝의 세 단추: 같은 높이, 6px 간격. 좌우 여백을 줄여 날짜 칸 폭을 지킨다 */
+.row-acts { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.row-acts > button { height: 32px; font-size: 12px; }
+.row-acts > .expand { padding: 0 8px; font-size: 13px; }
+.row-acts > .row-alert { padding: 0 8px; }
+@media (max-width: 640px), (pointer: coarse) { .row-acts > button { height: 44px; } }
 
 /* 이슈 #52: 만실 화면의 근처 숙소 안내·광고 자리(자리 높이를 고정해 화면이 밀리지 않게) */
 .stay-ad { margin: 18px auto 0; max-width: 560px; padding-top: 14px; border-top: 1px solid var(--line, #ddd); font-size: 13px; }
