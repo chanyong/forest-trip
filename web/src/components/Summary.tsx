@@ -50,7 +50,7 @@ export function Summary({ status, changes, onOpen }: Props) {
     <>
       {recent.length > 0 && (
         <section className="changes" aria-label="최근 새로 열린 자리">
-          <h2>최근 새로 열린 자리 <span>직전 수집 대비 완료·대기 → 예약가능</span></h2>
+          <h2>최근 새로 열린 자리 <span>지난번 확인 뒤 예약할 수 있게 된 자리</span></h2>
           <div className="change-row">
             {recent.map((c) => {
               const g = index.get(c.goods)!;

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { anyConditionOn, changesFilters, hiddenOnCount, quickChips, statsLinks, weekendRange } from '../src/lib/quick.mjs';
+import { anyConditionOn, byWeekendRate, changesFilters, hiddenOnCount, quickChips, statsLinks, weekendRange } from '../src/lib/quick.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 2026-12-24 는 목요일
@@ -77,13 +77,13 @@ const full = {
 test('접힌 조건 수: 처음에는 0, 켠 항목마다 1씩 센다', () => {
   assert.equal(hiddenOnCount(full, false), 0);
   assert.equal(hiddenOnCount(full, true), 0);
-  const on = { nights: 2, weekend: true, wait: true, mine: true, types: ['국립', '공립'], kinds: ['01'], flags: ['d'], weRate: 'x', wdRate: 'x' };
+  const on = { nights: 2, weekend: true, wait: true, mine: true, types: ['국립', '공립'], kinds: ['01'], flags: ['d'], wdRate: 'x' };
   for (const [k, v] of Object.entries(on)) assert.equal(hiddenOnCount({ ...full, [k]: v }, false), 1, k);
-  assert.equal(hiddenOnCount({ ...full, ...on }, false), 9);
+  assert.equal(hiddenOnCount({ ...full, ...on }, false), 8);
 });
 
-test('접힌 조건 수: 인원·검색은 좁은 화면에서만 접혀 있어 그때만 센다', () => {
-  for (const patch of [{ people: 4 }, { pmax: 3 }, { q: '산' }]) {
+test('접힌 조건 수: 인원·검색·주말예약률은 좁은 화면에서만 접혀 있어 그때만 센다', () => {
+  for (const patch of [{ people: 4 }, { pmax: 3 }, { q: '산' }, { weRate: 'g70' }]) {
     assert.equal(hiddenOnCount({ ...full, ...patch }, false), 0);
     assert.equal(hiddenOnCount({ ...full, ...patch }, true), 1);
   }
@@ -92,9 +92,15 @@ test('접힌 조건 수: 인원·검색은 좁은 화면에서만 접혀 있어 
 test('초기화는 조건이 하나라도 켜지면 보이고, 보기 방식·정렬만 바꾸면 보이지 않는다', () => {
   assert.equal(anyConditionOn(full, full), false);
   assert.equal(anyConditionOn({ ...full, view: 'map', sort: 'name' }, full), false);
-  for (const patch of [{ sidos: ['1'] }, { from: '2026-12-25' }, { to: '2026-12-26' }, { people: 4 }, { q: '산' }, { nights: 2 }, { mine: true }]) {
+  for (const patch of [{ sidos: ['1'] }, { from: '2026-12-25' }, { to: '2026-12-26' }, { people: 4 }, { q: '산' }, { nights: 2 }, { mine: true }, { weRate: 'g70' }]) {
     assert.equal(anyConditionOn({ ...full, ...patch }, full), true, Object.keys(patch)[0]);
   }
+});
+
+test('지도의 주말 예약률 순: 높은 곳 먼저, 같으면 빈자리 많은 순, 예약률이 없으면 맨 아래', () => {
+  const r = (id, we, total) => ({ id, rate: { we }, total });
+  const list = [r('none', null, 900), r('low', 0, 5), r('high', 80, 1), r('tieFew', 40, 2), r('tieMany', 40, 30)];
+  assert.deepEqual(list.sort(byWeekendRate).map((x) => x.id), ['high', 'tieMany', 'tieFew', 'low', 'none']);
 });
 
 // 홈의 JS 없이 읽히는 본문(HOME_STATIC)을 임시 폴더에 빌드해 본다

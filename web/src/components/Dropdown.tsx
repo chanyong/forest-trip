@@ -10,6 +10,13 @@ interface Props<T extends string> {
   allLabel?: string;
 }
 
+// 펼침 화살표. 기본 select 의 화살표와 크기·굵기를 맞춘다(글자 '▾' 는 작게 보였다)
+export const Caret = () => (
+  <svg className="caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M2.5 4.25 6 7.75l3.5-3.5" />
+  </svg>
+);
+
 // 여러 개를 고르는 드롭다운. 버튼에 선택 요약을 보여 주고, 펼치면 체크박스 목록이 나온다.
 export function MultiSelect<T extends string>({ label, options, value, onChange, allLabel = '전체' }: Props<T>) {
   const [open, setOpen] = useState(false);
@@ -49,7 +56,7 @@ export function MultiSelect<T extends string>({ label, options, value, onChange,
         onClick={() => setOpen((o) => !o)}>
         <span className="dd-k">{label}</span>
         <span className="dd-v">{summary}</span>
-        <span className="dd-caret" aria-hidden>▾</span>
+        <Caret />
       </button>
       {open && (
         <div className="dd-pop" id={id} role="group" aria-label={label}>
