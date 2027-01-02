@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { addDaysISO, fmtDate, hasRoomCond, holidayName, isBigRoom, isoOf, isRestDay, kindName, RECENT_HOURS, SORTS, type Filters, type Forest, type ForestResult, type Fresh, type Status } from '../lib/data';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 import { Price } from './Price';
 import { hasUniqueData } from '../lib/forest-pages.mjs';
+import { DATE_PREVIEW, previewRooms } from '../lib/rooms.mjs';
 
 interface Props {
   results: ForestResult[];
@@ -96,8 +97,10 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
             const kinds = [...new Set(r.goods.map((g) => kindName(g.goods.kind)))];
             const newDates = new Set(r.goods.flatMap((g) => g.hits.filter((i) => newAt(g.goods.id, i))));
             const fav = favs.has(f.id);
+            const rooms = isOpen ? previewRooms(r.goods) : null;
             return (
-              <tr key={f.id} className={r.total ? '' : 'dim'}>
+              <Fragment key={f.id}>
+              <tr className={rooms ? 'has-rooms' : r.total ? '' : 'dim'}>
                 <td style={{ minWidth: 200 }}>
                   <button className="fav" aria-pressed={fav} aria-label={`${f.name} 내 휴양림${fav ? '에서 빼기' : '에 추가'}`} title={fav ? '내 휴양림에서 빼기' : '내 휴양림에 추가(이 브라우저에 저장)'} onClick={() => toggleFav(f.id)}>
                     <span aria-hidden>{fav ? '★' : '☆'}</span>
@@ -126,20 +129,6 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                 <td className="c-rate"><RateBars rate={r.rate} /></td>
                 <td style={{ width: '46%' }}>
                   {r.total > 0 && <DateChips idx={dates} start={start} isNew={(i) => newDates.has(i)} />}
-                  {isOpen && (
-                    <div className="gsub">
-                      {r.goods.map((g) => (
-                        <div className="grow" key={g.goods.id}>
-                          <div className="gn">
-                            <b>{g.goods.name}</b> {g.goods.cls}
-                            {isBigRoom(g.goods, filters) && <span className="badge big-room" title="정원이 요청 인원의 2배 이상인 객실">큰 객실</span>}
-                            <div className="fsub">{g.goods.cap ? `${g.goods.cap}인` : ''}{g.goods.area ? ` · ${g.goods.area}` : ''}</div>
-                          </div>
-                          <DateChips idx={g.hits} start={start} max={14} isNew={(i) => newAt(g.goods.id, i)} />
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </td>
                 <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                   {r.dist != null && <div className="fsub">{r.dist.toFixed(0)}km</div>}
@@ -149,13 +138,35 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                     </button>
                     <button className="expand preview" aria-label={`${f.name} 빠른 보기(객실 현황·지도)`} onClick={() => onOpen(f.id)}>빠른 보기</button>
                     {r.total > 0 && (
-                      <button className="expand" aria-expanded={isOpen} aria-label={`${f.name} 객실별 날짜 ${isOpen ? '접기' : '보기'}`} onClick={() => setOpen((s) => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}>
+                      <button className="expand" aria-expanded={isOpen} aria-controls={isOpen ? `rooms-${f.id}` : undefined} aria-label={`${f.name} 객실별 날짜 ${isOpen ? '접기' : '보기'}`} onClick={() => setOpen((s) => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}>
                         {isOpen ? '접기' : '객실별'}
                       </button>
                     )}
                   </div>
                 </td>
               </tr>
+              {rooms && (
+                <tr className="rooms-row" id={`rooms-${f.id}`}>
+                  <td colSpan={7}>
+                    <div className="gsub">
+                      {rooms.shown.map((g) => (
+                        <div className="grow" key={g.goods.id}>
+                          <div className="gn">
+                            <b>{g.goods.name}</b> {g.goods.cls}
+                            {isBigRoom(g.goods, filters) && <span className="badge big-room" title="정원이 요청 인원의 2배 이상인 객실">큰 객실</span>}
+                            <div className="fsub">{g.goods.cap ? `${g.goods.cap}인` : ''}{g.goods.area ? ` · ${g.goods.area}` : ''}</div>
+                          </div>
+                          <DateChips idx={g.hits} start={start} max={DATE_PREVIEW} isNew={(i) => newAt(g.goods.id, i)} />
+                        </div>
+                      ))}
+                    </div>
+                    {rooms.more > 0 && (
+                      <button type="button" className="expand rooms-more" aria-label={`${f.name} 나머지 객실 ${rooms.more}개를 빠른 보기에서 보기`} onClick={() => onOpen(f.id)}>객실 {rooms.more}개 더 보기</button>
+                    )}
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             );
           })}
         </tbody>

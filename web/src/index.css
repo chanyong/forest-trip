@@ -265,11 +265,20 @@ a.fname { text-decoration: none; }
 .gsub { margin-top: 10px; display: grid; gap: 6px; }
 .grow { display: grid; grid-template-columns: 220px 1fr; gap: 10px; font-size: 13px; padding: 6px 0; border-top: 1px dashed var(--line); }
 .grow .gn { color: var(--ink-2); }
+/* 객실별: 휴양림 줄 아래에 표 전체 폭으로(이슈 #103) */
+.ftable tr.has-rooms td { border-bottom: 0; }
+.ftable tr.rooms-row > td { padding-top: 0; }
+.rooms-row .gsub { margin-top: 0; }
+.rooms-row .dchips { align-items: flex-start; align-content: flex-start; }
+.rooms-more { margin-top: 6px; }
 @media (max-width: 760px) {
   .ftable thead { display: none; }
   .ftable tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--line); }
   .ftable td { display: block; border: 0; padding: 3px 0; }
   .grow { grid-template-columns: 1fr; gap: 4px; }
+  .ftable tr.has-rooms { border-bottom: 0; }
+  .ftable tr.rooms-row { padding-top: 0; }
+  .ftable tr.rooms-row > td { display: block; }
 }
 
 /* map */
