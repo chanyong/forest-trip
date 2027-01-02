@@ -11,7 +11,7 @@ interface Props {
   status: Status;
   filters: Filters;
   set: (p: Partial<Filters>) => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, toRooms?: boolean) => void;
   favs: Set<string>;
   toggleFav: (id: string) => void;
   fresh: { fresh: Fresh; latestAt: number } | null;
@@ -97,7 +97,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
             const kinds = [...new Set(r.goods.map((g) => kindName(g.goods.kind)))];
             const newDates = new Set(r.goods.flatMap((g) => g.hits.filter((i) => newAt(g.goods.id, i))));
             const fav = favs.has(f.id);
-            const rooms = isOpen ? previewRooms(r.goods) : null;
+            const rooms = isOpen && r.total > 0 ? previewRooms(r.goods) : null;
             return (
               <Fragment key={f.id}>
               <tr className={rooms ? 'has-rooms' : r.total ? '' : 'dim'}>
@@ -161,7 +161,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                       ))}
                     </div>
                     {rooms.more > 0 && (
-                      <button type="button" className="expand rooms-more" aria-label={`${f.name} 나머지 객실 ${rooms.more}개를 빠른 보기에서 보기`} onClick={() => onOpen(f.id)}>객실 {rooms.more}개 더 보기</button>
+                      <button type="button" className="expand rooms-more" aria-label={`${f.name} 나머지 객실 ${rooms.more}개를 빠른 보기에서 보기`} onClick={() => onOpen(f.id, true)}>객실 {rooms.more}개 더 보기</button>
                     )}
                   </td>
                 </tr>

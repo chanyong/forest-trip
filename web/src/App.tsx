@@ -174,7 +174,9 @@ export default function App() {
     const qs = p.toString();
     return `${location.pathname}${qs ? '?' + qs : ''}`;
   };
-  const openForest = useCallback((id: string) => {
+  const [toRooms, setToRooms] = useState(false); // '객실 N개 더 보기'로 열면 객실 표 자리부터(이슈 #103)
+  const openForest = useCallback((id: string, rooms = false) => {
+    setToRooms(rooms);
     opener.current = document.activeElement as HTMLElement | null;
     setForestId(id);
     history.pushState({ forest: id }, '', urlWithForest(id));
@@ -510,7 +512,7 @@ export default function App() {
 
       {forest && status && filters && (
         <Suspense fallback={null}>
-          <ForestDrawer forest={forest} status={status} filters={filters} onClose={closeDrawer}
+          <ForestDrawer forest={forest} status={status} filters={filters} onClose={closeDrawer} toRooms={toRooms}
             fav={favs.has(forest.id)} toggleFav={() => toggleFav(forest.id)} onAlert={() => askAlert('drawer', forest)} />
         </Suspense>
       )}

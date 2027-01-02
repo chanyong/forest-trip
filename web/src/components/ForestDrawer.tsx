@@ -21,11 +21,12 @@ interface Props {
   fav: boolean;
   toggleFav: () => void;
   onAlert: () => void;
+  toRooms?: boolean; // 열자마자 객실 표 자리를 보여 준다
 }
 
 const fmtMD = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}(${DOW[dow(iso)]})`;
 
-export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleFav, onAlert }: Props) {
+export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleFav, onAlert, toRooms }: Props) {
   const [viewedAt] = useState(() => new Date().toISOString()); // 지난 오픈 시각은 다음 회차로(이슈 #87)
   const policy = useMemo(() => policyInfo(f.policy, status.generatedAt, viewedAt), [f, status.generatedAt, viewedAt]);
   const start = isoOf(status.start);
@@ -76,6 +77,11 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
     const hd = panel.current?.querySelector<HTMLElement>('.drawer-hd');
     if (panel.current && hd) panel.current.style.scrollPaddingTop = `${hd.offsetHeight}px`;
   }, [f]);
+
+  // 위의 머리 부분 여백(scrollPaddingTop)을 잡은 뒤에 옮긴다. 초점은 닫기 단추에 그대로 둔다
+  useEffect(() => {
+    if (toRooms) panel.current?.querySelector('.legend')?.scrollIntoView({ block: 'start' });
+  }, [f, toRooms]);
 
   useEffect(() => {
     if (!mapBox.current || f.lat == null || f.lng == null) return;

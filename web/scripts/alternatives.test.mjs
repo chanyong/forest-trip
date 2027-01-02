@@ -20,6 +20,13 @@ const room = (id, kind, cap, won, str) => ({ id, kind, cls: '', name: id, cap, a
 const forest = (id, sido, goods) => ({ id, name: `휴양림${id}`, type: '공립', sido, sidoName: '', sigungu: '', lat: null, lng: null, goods });
 const mkStatus = (forests) => ({ generatedAt: '2026-12-24T00:00:00Z', start: '20261224', days: DAYS, forests });
 const base = m.defaultFilters('2026-12-24', DAYS);
+
+test('compute 는 최근 새로 빈 자리가 있는 객실에 fresh 를 단다', () => {
+  const st = mkStatus([forest('N', '1', [room('n1', '01', 4, 1, s(1)), room('n2', '01', 4, 1, s(2))])]);
+  const fresh = new Map([['n2', new Map([[2, Date.parse(st.generatedAt)]])]]);
+  const [r] = m.compute(st, base, null, { fresh, latestAt: Date.parse(st.generatedAt) });
+  assert.deepEqual(r.goods.map((g) => [g.goods.id, g.fresh]), [['n1', false], ['n2', true]]);
+});
 const WEEKEND = { from: '2026-12-25', to: '2026-12-26', weekend: true };
 const cond = (patch) => ({ ...base, ...patch });
 

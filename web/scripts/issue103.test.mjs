@@ -23,6 +23,21 @@ test('객실별은 가까운 날짜의 객실 몇 개만 먼저 보이고 나머
   assert.equal(previewRooms([camp, room]).shown[0], room, '같은 날짜면 숙소가 먼저');
 });
 
+test('새로 빈 객실은 미리보기에서 빠지지 않는다', () => {
+  const old = Array.from({ length: 8 }, (_, i) => ({ id: i, goods: { kind: '01' }, hits: [0, 1] }));
+  const later = { id: 'new-later', goods: { kind: '02' }, hits: [9], fresh: true };
+  const near = { id: 'new-near', goods: { kind: '02' }, hits: [2], fresh: true };
+  const { shown } = previewRooms([...old, later, near]);
+  assert.deepEqual(shown.slice(0, 3).map((g) => g.id), ['new-near', 'new-later', 0]);
+});
+
+test('0건이 된 휴양림에는 펼친 빈 줄을 남기지 않고, 더 보기는 객실 표 자리로 연다', () => {
+  const t = read('src/components/TableView.tsx');
+  assert.match(t, /isOpen && r\.total > 0 \? previewRooms/);
+  assert.match(t, /onOpen\(f\.id, true\)/);
+  assert.match(read('src/components/ForestDrawer.tsx'), /toRooms\) panel\.current\?\.querySelector\('\.legend'\)\?\.scrollIntoView/);
+});
+
 test('객실별 목록은 좁은 날짜 칸이 아니라 휴양림 줄 아래 전체 폭에 둔다', () => {
   const t = read('src/components/TableView.tsx');
   assert.match(t, /<tr className="rooms-row"[\s\S]*?<td colSpan=\{7\}>/);
