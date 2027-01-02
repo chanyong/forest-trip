@@ -21,11 +21,12 @@ interface Props {
   fav: boolean;
   toggleFav: () => void;
   onAlert: () => void;
+  toRooms?: boolean; // 열자마자 객실 표 자리를 보여 준다
 }
 
 const fmtMD = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}(${DOW[dow(iso)]})`;
 
-export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleFav, onAlert }: Props) {
+export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleFav, onAlert, toRooms }: Props) {
   const [viewedAt] = useState(() => new Date().toISOString()); // 지난 오픈 시각은 다음 회차로(이슈 #87)
   const policy = useMemo(() => policyInfo(f.policy, status.generatedAt, viewedAt), [f, status.generatedAt, viewedAt]);
   const start = isoOf(status.start);
@@ -77,6 +78,11 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
     if (panel.current && hd) panel.current.style.scrollPaddingTop = `${hd.offsetHeight}px`;
   }, [f]);
 
+  // 위의 머리 부분 여백(scrollPaddingTop)을 잡은 뒤에 옮긴다. 초점은 닫기 단추에 그대로 둔다
+  useEffect(() => {
+    if (toRooms) panel.current?.querySelector('.legend')?.scrollIntoView({ block: 'start' });
+  }, [f, toRooms]);
+
   useEffect(() => {
     if (!mapBox.current || f.lat == null || f.lng == null) return;
     const m = new maplibregl.Map({
@@ -100,6 +106,7 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
   }, [f, lastIdx]);
   const cols = Array.from({ length: lastIdx - firstIdx + 1 }, (_, k) => firstIdx + k);
 
+  const noRooms = f.goods.length === 0; // 객실을 모으지 못한 곳(이슈 #103)
   const kinds = [...new Set(f.goods.map((g) => g.kind))].sort();
   const openCount = f.goods.reduce((n, g) => n + [...g.s].filter((c) => c === 'A').length, 0);
   const matches = (g: Forest['goods'][number], i: number) => {
@@ -127,8 +134,8 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
             })}
             <div className="fsub">{f.addr || `${f.sidoName} · ${f.sigungu}`}</div>
             <div className="fsub">
-              객실·사이트 {f.goods.length}개 · 예약가능 {openCount}건
-              {f.checkin ? ` · 입실 ${f.checkin}` : ''}{f.checkout ? ` · 퇴실 ${f.checkout}` : ''}
+              {noRooms ? '' : `객실·사이트 ${f.goods.length}개 · 예약가능 ${openCount}건`}
+              {f.checkin ? `${noRooms ? '' : ' · '}입실 ${f.checkin}` : ''}{f.checkout ? ` · 퇴실 ${f.checkout}` : ''}
               {f.tel ? <> · <a href={`tel:${f.tel}`}>{f.tel}</a></> : null}
             </div>
           </div>
@@ -136,16 +143,17 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
           <button className="icon-btn" onClick={onClose} aria-label="닫기" autoFocus>✕</button>
         </div>
         <div className="drawer-bd">
+          {noRooms && <p className="hint">객실 정보를 가져오지 못했어요(운영을 쉬는 중일 수 있어요). 숲나들e에서 확인해 주세요.</p>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a className="btn primary" href={reserveHref} target="_blank" rel="noreferrer" data-ga-item={f.name}>숲나들e에서 예약하기 <small>(로그인 필요)</small> ↗</a>
+            <a className="btn primary" href={reserveHref} target="_blank" rel="noreferrer" data-ga-item={f.name}>숲나들e에서 {noRooms ? '확인하기' : '예약하기'} <small>(로그인 필요)</small> ↗</a>
             {homeHref && <a className="btn" href={homeHref} target="_blank" rel="noreferrer">휴양림 홈페이지 ↗</a>}
             <a className="btn" href={naverPlaceUrl(f)} target="_blank" rel="noreferrer">네이버 리뷰·지도 ↗</a>
             <a className="btn" href={`https://map.kakao.com/?q=${encodeURIComponent(f.name)}`} target="_blank" rel="noreferrer">카카오맵</a>
-            <button className="btn alert" onClick={onAlert}><span aria-hidden>🔔</span> 이 휴양림 빈자리 알림</button>
+            {!noRooms && <button className="btn alert" onClick={onAlert}><span aria-hidden>🔔</span> 이 휴양림 빈자리 알림</button>}
             {/* 고유 데이터가 없는 휴양림은 정적 페이지가 없다(이슈 #51) */}
             {hasUniqueData(f) && <a className="btn" href={`/forest/${encodeURIComponent(f.id)}`}>휴양림 페이지</a>}
           </div>
-          {policy && (
+          {policy && !noRooms && (
             <div className="policy">
               <b>예약 오픈</b> {policy.lastDay && <>지금은 {fmtMD(policy.lastDay)} 체크인까지 예약을 받습니다. </>}
               {policy.rule}{policy.next && <> <b>{policy.next}</b>.</>}
@@ -153,9 +161,9 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
             </div>
           )}
           {f.lat != null && <div className="minimap" ref={mapBox} />}
-          <ul className="legend" aria-label="칸 글자의 뜻">
+          {!noRooms && <ul className="legend" aria-label="칸 글자의 뜻">
             {LEGEND.map((x) => <li key={x.code}><b>{x.short}</b> {x.label}{x.code === '1' ? '(숫자는 대기 순번)' : ''}</li>)}
-          </ul>
+          </ul>}
           {kinds.map((k) => {
             const list = f.goods.filter((g) => g.kind === k);
             return (
@@ -166,9 +174,9 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
               </section>
             );
           })}
-          <p className="fsub">
+          {!noRooms && <p className="fsub">
             객실별 정원·면적·편의시설은 숲나들e 공개 정보 기준입니다. 반려견 동반은 반려견 표시 객실만 가능합니다.
-          </p>
+          </p>}
           <div>
             <button type="button" className="link-btn" onClick={report}>이 정보가 실제와 다른가요?</button>
             <span role="status" className="fsub">{noFeedback ? ' 의견 창을 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.' : ''}</span>

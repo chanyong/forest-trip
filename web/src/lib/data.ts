@@ -199,6 +199,7 @@ export const isOpen = (c: string | undefined, wait: boolean) => c === 'A' || (wa
 export interface GoodsResult {
   goods: Goods;
   hits: number[]; // 조건을 만족하는 체크인 날짜 인덱스
+  fresh?: boolean; // 그중 최근 RECENT_HOURS 안에 새로 빈 자리가 있는지
 }
 
 export interface ForestResult {
@@ -298,6 +299,7 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
     for (const g of fo.goods) {
       if (!goodsPasses(g, f)) continue;
       const hits: number[] = [];
+      const freshBefore = fresh;
       for (let i = lo; i <= hi; i++) {
         if (f.weekend && !restIdx[i]) continue;
         let ok = true;
@@ -314,7 +316,7 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
         }
       }
       if (hits.length) {
-        goods.push({ goods: g, hits });
+        goods.push({ goods: g, hits, fresh: fresh > freshBefore });
         total += hits.length;
         if (hits[0] < first) first = hits[0];
       }

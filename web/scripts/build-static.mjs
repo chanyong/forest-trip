@@ -568,7 +568,7 @@ for (const r of [ALL, ...REGIONS]) {
     const body = `
 <p class="crumb">${[...trail.slice(0, -1).map((x) => `<a href="${x.path}">${esc(x.name)}</a>`), esc(trail.at(-1).name)].join(' › ')}</p>
 <h1>${esc(title)}</h1>
-<p class="lead">${p.slug ? `${when} ` : ''}${esc(r.name)} 자연휴양림 숙소·야영장 중 숲나들e에 예약가능으로 나온 곳 <b>${list.length}곳</b>입니다. 빈자리가 많은 순으로 정리했습니다.</p>
+<p class="lead">${p.slug ? `${when} ` : ''}${esc(r.name)} 자연휴양림 숙소·야영장 중 숲나들e에 예약가능으로 나온 곳 <b>${list.length}곳</b>(${kstTime} 기준)입니다. 빈자리가 많은 순으로 정리했습니다.</p>
 ${stampLine}
 <h2>다른 시기·지역 보기</h2>
 <nav class="chips" aria-label="시기">${PERIODS.filter((q) => r !== ALL || q.slug).map((q) => `<a href="/vacancy/${r.slug}/${q.slug ? q.slug + '/' : ''}"${q === p ? ' aria-current="page"' : ''}>${q.slug ? q.name : '전체 기간'}</a>`).join('')}</nav>
@@ -651,7 +651,7 @@ ${regionLists}
     title: '자연휴양림 빈자리 데이터 인사이트 · 숲가자',
     description: '전국 자연휴양림 예약 현황을 체크인 요일·월·지역별로 집계한 마감률. 집계 기간·산식·표본 수와 한계를 함께 적었습니다.',
     body,
-    jsonld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: '자연휴양림 빈자리 데이터 인사이트 (초판)', dateModified: generatedKST, inLanguage: 'ko', publisher: { '@type': 'Organization', name: '숲가자', url: SITE + '/' }, mainEntityOfPage: SITE + '/insights/' }],
+    jsonld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: '자연휴양림 빈자리 데이터 인사이트', dateModified: generatedKST, inLanguage: 'ko', publisher: { '@type': 'Organization', name: '숲가자', url: SITE + '/' }, mainEntityOfPage: SITE + '/insights/' }],
   }));
 }
 

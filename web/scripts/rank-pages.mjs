@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { tagLinks } from './site-shell.mjs';
 import { rank, MIN_REVIEWS, MIN_SAMPLE } from '../src/lib/rank.mjs';
-import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, REBUILD, UNOFFICIAL } from './stats-pages.mjs';
+import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, REBUILD, UNOFFICIAL, stampOf } from './stats-pages.mjs';
 import { band, regionChart, histogram, summary as sumOf, seats } from './dash.mjs';
 
 const MIN_REGION = 5; // 지역 페이지를 만드는 최소 곳 수
@@ -264,7 +264,7 @@ ${allLink('rating', '별점 전국 순위 전체 보기')}
 </section>` : '';
   const seat = all.open ? seats(snapshot) : null;
   const head = all.counted ? band({
-    lead: seat ? { label: `이번 주말(${weekendDates}) 빈자리가 있는 휴양림`, value: `${num(seat.n)}곳`, sub: `숙소만 ${num(seat.lodging)}곳, 야영장까지 ${num(seat.n)}곳` } : null,
+    lead: seat ? { label: `이번 주말(${weekendDates}) 빈자리가 있는 휴양림`, value: `${num(seat.n)}곳`, sub: `숙소만 ${num(seat.lodging)}곳, 야영장까지 ${num(seat.n)}곳 · ${stampOf(snapshot)}` } : null,
     split: seat ? { on: seat.n, off: seat.of - seat.n, onLabel: '자리 있음', offLabel: '남은 자리 없음' } : null,
     items: [
       { label: '전국 주말 예약률', value: pct(all.we), sub: '숙소, 휴양림 가운데 값', href: has('weekend') ? pathOf('weekend') : null },

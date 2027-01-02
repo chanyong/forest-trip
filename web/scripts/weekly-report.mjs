@@ -1,7 +1,7 @@
 // 주간 리포트(/weekly/) 본문 (이슈 #63). 순수 함수: 주간 스냅샷(collector/weekly.mjs)만 입력이고 문장은 틀에 값을 넣어 만든다.
 // ctx: { site, regions: [{code,name}], hasPage(id), alertAttr(o), rating(별점 구역 켜짐) }
 import { rank, MIN_SAMPLE, MIN_REVIEWS } from '../src/lib/rank.mjs';
-import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, miscounted, miscountNote, NO_COMPARE, blockedCompare, UNOFFICIAL } from './stats-pages.mjs';
+import { esc, num, kst, topRows, rankTable, forestCell, statsNotice, weekendLeftOut, hasRating, median, bar, stampOf, miscounted, miscountNote, NO_COMPARE, blockedCompare, UNOFFICIAL } from './stats-pages.mjs';
 import { band, regionChart, histogram, summary as sumOf } from './dash.mjs';
 
 const DAY = 864e5;
@@ -122,7 +122,7 @@ ${table(rated, '별점', (r) => r.value.toFixed(2), undefined, '방문자 리뷰
   const mc = medianChange(snap, prev);
   const card = (href, cls, k, v, s) => `<a class="point${cls}" href="${href}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s}</span></a>`;
   const points = [
-    weekendDates && card('#sec-open', '', `${weekendDates} 주말에 자리가 남은 숙소`, `${num(open.length)}곳`, `받는 칸 ${MIN_SAMPLE}개 이상인 곳 기준 · 목록 보기`),
+    weekendDates && card('#sec-open', '', `${weekendDates} 주말에 자리가 남은 숙소`, `${num(open.length)}곳`, `객실이 적은 곳 제외 · ${stampOf(snap)} · 목록 보기`),
     mc.now != null && card('#sec-weekend', '', '전국 주말 예약률 가운데 값', `${mc.now}%`,
       mc.diff == null ? (mc.blocked ? NO_COMPARE : '지난주 자료가 없어 견주지 않습니다') : `지난주 ${mc.before}%에서 ${mc.diff ? signed(mc.diff) : '변화 없음'}`),
     moved.up[0] && card('#sec-change', ' up', '예약률이 가장 많이 오른 곳', signed(moved.up[0].value), `${esc(moved.up[0].name)} · ${moved.up[0].from}% → ${moved.up[0].to}%`),
@@ -212,7 +212,7 @@ export function buildWeeklyPages({ enabled, snapshots, ctx }) {
   const areas = ctx.regions.map((g) => ({ name: g.name, ...sumOf(snap, g.code) }));
   const chart = regionChart(areas);
   const head = all.counted ? band({
-    lead: all.open ? { label: `${dates} 주말에 자리가 남은 숙소`, value: `${num(all.open.length)}곳`, sub: `받는 칸 ${MIN_SAMPLE}개 이상인 ${num(all.counted)}곳 가운데` } : null,
+    lead: all.open ? { label: `${dates} 주말에 자리가 남은 숙소`, value: `${num(all.open.length)}곳`, sub: `객실이 적은 곳을 뺀 ${num(all.counted)}곳 가운데 · ${stampOf(snap)}` } : null,
     split: all.open ? { on: all.open.length, off: all.counted - all.open.length, onLabel: '자리 있음', offLabel: '남은 자리 없음' } : null,
     items: [
       { label: '전국 주말 예약률', value: `${all.we}%`, sub: '휴양림 가운데 값' },

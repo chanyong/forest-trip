@@ -54,10 +54,10 @@ export function miscountNote(weeks) {
     return [`${label}(${counts.join(', ')})`];
   });
   if (!parts.length) return '';
-  return `<p class="note miscount"><b>예약률이 높게 나온 자료입니다.</b> ${parts.join(', ')}이 '완료'로 섞여 계산됐습니다. 칸마다의 원래 값이 남아 있지 않아 다시 계산하지 못했습니다.</p>`;
+  return `<details class="note miscount"><summary><b>예약률이 실제보다 높게 나온 자료입니다.</b></summary>${parts.join(', ')}이 '완료'로 섞여 계산됐습니다.</details>`;
 }
 
-export const NO_COMPARE = '지난주 자료에 잘못 센 칸이 있어 비교하지 않습니다';
+export const NO_COMPARE = '지난주 자료가 정확하지 않아 비교하지 않습니다';
 /** 두 주 가운데 하나라도 틀린 칸이 섞였으면 전주 대비를 내지 않는다(틀린 값과 견주면 한꺼번에 내려간 것처럼 보인다) */
 export const blockedCompare = (prev, snap) => !!(miscounted(prev) || miscounted(snap));
 
@@ -65,6 +65,12 @@ export const blockedCompare = (prev, snap) => !!(miscounted(prev) || miscounted(
 export function kst(iso) {
   const k = new Date(Date.parse(iso) + 9 * 3600e3).toISOString();
   return { year: +k.slice(0, 4), month: +k.slice(5, 7), day: +k.slice(8, 10), time: k.slice(11, 16) };
+}
+
+/** 숫자 곁에 붙이는 짧은 기준 시각(이슈 #103): '1/1 19:04 기준' */
+export function stampOf(snapshot) {
+  const t = kst(snapshot.generatedAt);
+  return `${t.month}/${t.day} ${t.time} 기준`;
 }
 
 /** rank() 결과에서 top 위까지(동률 포함), 최대 max 줄. cut 은 같은 순위인데 줄 수 때문에 빠진 곳 수 */
