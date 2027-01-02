@@ -1,6 +1,7 @@
 // 수집 데이터 타입, 날짜 유틸, 필터 계산
 import holidays from './holidays.json';
 import { rateOf } from './rate.mjs';
+import { byRooms, nearestRooms } from './rooms.mjs';
 export type Kind = '01' | '02'; // 01 숙소, 02 야영장
 
 export interface Goods {
@@ -328,8 +329,8 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
     out.push(r);
   }
   const by = {
-    date: (a: ForestResult, b: ForestResult) => a.first - b.first || b.total - a.total,
-    count: (a: ForestResult, b: ForestResult) => b.total - a.total,
+    date: (a: ForestResult, b: ForestResult) => a.first - b.first || byRooms(a, b),
+    count: byRooms,
     name: (a: ForestResult, b: ForestResult) => a.forest.name.localeCompare(b.forest.name, 'ko'),
     dist: (a: ForestResult, b: ForestResult) => (a.dist ?? 1e9) - (b.dist ?? 1e9),
     review: (a: ForestResult, b: ForestResult) => reviewTotal(b.forest) - reviewTotal(a.forest),
@@ -338,6 +339,13 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
     recent: (a: ForestResult, b: ForestResult) => b.freshAt - a.freshAt || b.fresh - a.fresh || a.first - b.first,
   }[f.sort === 'dist' && !origin ? 'date' : f.sort] || ((a: ForestResult, b: ForestResult) => a.first - b.first);
   return out.sort((a, b) => (b.total ? 1 : 0) - (a.total ? 1 : 0) || by(a, b));
+}
+
+export { byRooms, nearestRooms };
+
+/** 휴양림 한 곳을 목록과 같은 조건으로 계산한다. 휴양림을 고르는 조건(지역·운영·검색·내 휴양림·예약률)은 이미 고른 곳이라 뺀다 */
+export function forestResult(status: Status, forest: Forest, f: Filters): ForestResult {
+  return compute({ ...status, forests: [forest] }, { ...f, sidos: [], types: [], q: '', mine: false, weRate: '', wdRate: '' })[0];
 }
 
 // ---- 결과가 적을 때의 대안 ----
@@ -451,7 +459,7 @@ export const compactNum = (n: number) => (n >= 10000 ? `${(n / 10000).toFixed(1)
 
 export const SORTS: { value: Filters['sort']; label: string }[] = [
   { value: 'date', label: '가까운 날짜순' },
-  { value: 'count', label: '빈자리 많은 순' },
+  { value: 'count', label: '빈 객실 많은 순(가까운 날)' },
   { value: 'review', label: '리뷰 많은 순' },
   { value: 'popular', label: '주말 예약률 높은 순' },
   { value: 'price', label: '주말 요금 낮은 순' },

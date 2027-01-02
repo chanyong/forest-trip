@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { addDaysISO, fmtDate, hasRoomCond, holidayName, isBigRoom, isoOf, isRestDay, kindName, RECENT_HOURS, SORTS, type Filters, type Forest, type ForestResult, type Fresh, type Status } from '../lib/data';
+import { addDaysISO, fmtDate, hasRoomCond, holidayName, isBigRoom, isoOf, isRestDay, kindName, nearestRooms, RECENT_HOURS, SORTS, type Filters, type Forest, type ForestResult, type Fresh, type Kind, type Status } from '../lib/data';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 import { Price } from './Price';
@@ -11,7 +11,7 @@ interface Props {
   status: Status;
   filters: Filters;
   set: (p: Partial<Filters>) => void;
-  onOpen: (id: string, toRooms?: boolean) => void;
+  onOpen: (id: string, toRooms?: Kind) => void;
   favs: Set<string>;
   toggleFav: (id: string) => void;
   fresh: { fresh: Fresh; latestAt: number } | null;
@@ -82,7 +82,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
           <tr>
             <th>{sortBtn('name', '휴양림')}</th>
             <th>{sortBtn('date', '가장 가까운 날짜')}</th>
-            <th>{sortBtn('count', '가능 건수')}</th>
+            <th>{sortBtn('count', '빈 객실')}</th>
             <th>{sortBtn('price', '주말 요금')}</th>
             <th>{sortBtn('popular', '예약률')}</th>
             <th>예약 가능 체크인 날짜</th>
@@ -118,9 +118,10 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                 <td className="c-first" data-label="가장 가까운 날" style={{ whiteSpace: 'nowrap' }}>
                   {r.total ? <b>{fmtDate(addDaysISO(start, r.first))}</b> : <span className="fsub">없음</span>}
                 </td>
-                <td className="c-count" data-label="가능">
-                  <span className="num">{r.total}<span className="m-only">건</span></span>
-                  <div className="fsub">{r.goods.length}개 객실</div>
+                <td className="c-count" data-label="빈 객실">
+                  {/* 가장 가까운 날의 객실 수를 앞세운다. 합계는 객실×날짜 칸 수(이슈 #103) */}
+                  <span className="num">{nearestRooms(r)}개</span>
+                  <div className="fsub">객실×날짜 {r.total.toLocaleString()}칸</div>
                 </td>
                 <td className="c-price" data-label="요금">
                   {r.prices.length ? <Price prices={r.prices} /> : <span className="fsub">{byRoom && !r.total ? '맞는 빈 객실 없음' : '요금 정보 없음'}</span>}
@@ -161,7 +162,7 @@ export function TableView({ results, status, filters, set, onOpen, favs, toggleF
                       ))}
                     </div>
                     {rooms.more > 0 && (
-                      <button type="button" className="expand rooms-more" aria-label={`${f.name} 나머지 객실 ${rooms.more}개를 빠른 보기에서 보기`} onClick={() => onOpen(f.id, true)}>객실 {rooms.more}개 더 보기</button>
+                      <button type="button" className="expand rooms-more" aria-label={`${f.name} 나머지 객실 ${rooms.more}개를 빠른 보기에서 보기`} onClick={() => onOpen(f.id, r.goods.every((g) => g.goods.kind === '02') ? '02' : '01')}>객실 {rooms.more}개 더 보기</button>
                     )}
                   </td>
                 </tr>

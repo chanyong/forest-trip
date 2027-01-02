@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl, MAP_STYLE } from '../lib/maplibre';
-import { addDaysISO, byPrice, compactNum, fmtDate, fmtWon, isoOf, kindName, reviewTotal, type Filters, type ForestResult, type Status } from '../lib/data';
+import { addDaysISO, byPrice, compactNum, fmtDate, fmtWon, isoOf, kindName, byRooms, nearestRooms, SORTS, reviewTotal, type Filters, type ForestResult, type Status } from '../lib/data';
 import { Reviews } from './Reviews';
+import { MIN_REVIEWS } from '../lib/rank.mjs';
 import { RateBars } from './Rate';
 import { Price } from './Price';
 import { byWeekendRate } from '../lib/quick.mjs';
@@ -60,20 +61,20 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
     markers.current.forEach((mk) => mk.remove());
     markers.current = [];
     // 빈자리 많은 곳이 위에 보이도록 적은 순서로 추가
-    const sorted = [...located].sort((a, b) => a.total - b.total);
+    const sorted = [...located].sort((a, b) => byRooms(b, a));
     for (const r of sorted) {
       const el = document.createElement('div');
-      el.className = `pin ${level(r.total)}${sel === r.forest.id ? ' sel' : ''}`;
-      el.textContent = r.total ? String(r.total > 999 ? '999+' : r.total) : '';
-      el.title = `${r.forest.name} · ${r.total}건`;
+      el.className = `pin ${level(nearestRooms(r))}${sel === r.forest.id ? ' sel' : ''}`;
+      el.textContent = r.total ? String(nearestRooms(r)) : '';
+      el.title = `${r.forest.name} · 빈 객실 ${nearestRooms(r)}개`;
       // 마커는 마우스·터치용. 키보드·화면 읽기 사용자는 같은 내용을 옆 목록에서 쓴다
       el.setAttribute('aria-hidden', 'true');
       const first = r.total ? fmtDate(addDaysISO(start, r.first)) : '빈자리 없음';
       const popup = new maplibregl.Popup({ offset: 16, closeButton: false }).setHTML(
         `<b>${esc(r.forest.name)}</b> <small>${esc(r.forest.type)}</small><br/>` +
         `<small>${esc(r.forest.sigungu)}</small>` +
-        (r.forest.naver ? ` <small>· 네이버 ${r.forest.naver.s ? '★' + r.forest.naver.s.toFixed(2) + ' ' : ''}리뷰 ${compactNum(r.forest.naver.v)}</small>` : '') + '<br/>' +
-        `가능 ${r.total}건 · 가장 가까운 날 ${first}` +
+        (r.forest.naver ? ` <small>· 네이버 ${r.forest.naver.s && r.forest.naver.v >= MIN_REVIEWS ? '★' + r.forest.naver.s.toFixed(2) + ' ' : ''}리뷰 ${compactNum(r.forest.naver.v)}</small>` : '') + '<br/>' +
+        (r.total ? `${first} 빈 객실 ${nearestRooms(r)}개` : '빈자리 없음') +
         (r.prices.length ? `<br/><small>${r.prices[0].from ? '조건에 맞는 객실 주말' : '주말 평균'} ${r.prices.map((p) => `${kindName(p.kind)} ${fmtWon(p.won)}${p.from ? '부터' : ''}`).join(' · ')}</small>` : '') +
         (r.rate.we != null ? `<br/><small>${r.rate.kind ? kindName(r.rate.kind) + ' ' : ''}예약률 주말 ${r.rate.we}% · 평일 ${r.rate.wd ?? '-'}%</small>` : ''),
       );
@@ -105,10 +106,10 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
   const inView = located
     .filter((r) => !bounds || bounds.contains([r.forest.lng!, r.forest.lat!]))
     .sort({
-      count: (a: ForestResult, b: ForestResult) => b.total - a.total,
+      count: byRooms,
       rate: byWeekendRate,
       review: (a: ForestResult, b: ForestResult) => reviewTotal(b.forest) - reviewTotal(a.forest),
-      price: (a: ForestResult, b: ForestResult) => byPrice(a, b) || b.total - a.total,
+      price: (a: ForestResult, b: ForestResult) => byPrice(a, b) || byRooms(a, b),
     }[order]);
   // 머리 숫자는 목록의 '곳'과 같은 대상(빈자리 있는 곳)을 센다. 빈자리 없는 곳은 따로 적는다(이슈 #101)
   const inViewEmpty = inView.filter((r) => !r.total).length;
@@ -126,7 +127,7 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
           <div className="hd">
             <span>지도 영역 안 <b>{inView.length - inViewEmpty}</b>곳{inViewEmpty > 0 && <small>빈자리 없음 {inViewEmpty}곳</small>}</span>
             <select aria-label="목록 정렬" value={order} onChange={(e) => setOrder(e.target.value as Order)}>
-              <option value="count">빈자리 많은 순</option>
+              <option value="count">{SORTS.find((o) => o.value === 'count')!.label}</option>
               <option value="rate">주말 예약률 높은 순</option>
               <option value="review">리뷰 많은 순</option>
               <option value="price">주말 요금 낮은 순</option>
@@ -138,7 +139,7 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
               <button className="item-main" onClick={() => focus(r)}>
                 <b>{r.forest.name}</b> <span className={`badge t-${r.forest.type}`}>{r.forest.type}</span>
                 <span className="fsub" style={{ display: 'block' }}>
-                  {r.forest.sigungu} · {r.total ? `${r.total}건 · ${fmtDate(addDaysISO(start, r.first))}부터` : '빈자리 없음'}
+                  {r.forest.sigungu} · {r.total ? `${fmtDate(addDaysISO(start, r.first))} 빈 객실 ${nearestRooms(r)}개` : '빈자리 없음'}
                   {r.dist != null ? ` · ${r.dist.toFixed(0)}km` : ''}
                 </span>
                 <span className="sr-only"> 지도에서 보기</span>
@@ -156,11 +157,11 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
         </div>
       </div>
       <div className="legend">
-        <span><i style={{ background: '#1f7a4a' }} />30건 이상</span>
-        <span><i style={{ background: '#23824f' }} />5~29건</span>
-        <span><i style={{ background: '#a5650a' }} />1~4건</span>
+        <span><i style={{ background: '#1f7a4a' }} />30개 이상</span>
+        <span><i style={{ background: '#23824f' }} />5~29개</span>
+        <span><i style={{ background: '#a5650a' }} />1~4개</span>
         <span><i style={{ background: '#9aa29c' }} />없음</span>
-        <span>숫자 = 조건에 맞는 객실·날짜 수</span>
+        <span>숫자 = 가장 가까운 날의 빈 객실 수</span>
         {results.length > located.length && <span>위치 정보 없는 휴양림 {results.length - located.length}곳은 목록에서 확인하세요</span>}
       </div>
     </div>

@@ -15,7 +15,9 @@ interface Props {
 const TYPES = ['국립', '공립', '사립'].map((t) => ({ value: t, label: t }));
 const KINDS: { value: Kind; label: string }[] = [{ value: '01', label: '숙소' }, { value: '02', label: '야영장' }];
 const FLAGS = ['d', 'a', 'e', 'h'].map((k) => ({ value: k, label: FLAG_LABELS[k] }));
-const SIDO_OPTS = SIDOS.map((s) => ({ value: s.code, label: s.name }));
+// 고른 값은 줄인 이름으로 적는다(첫 줄 칸이 좁아 '서울/인…'으로 잘렸다, 이슈 #103)
+const SIDO_SHORT: Record<string, string> = { '1': '수도권', '4': '충남', '6': '전남', '7': '경북', '8': '경남' };
+const SIDO_OPTS = SIDOS.map((s) => ({ value: s.code, label: s.name, short: SIDO_SHORT[s.code] }));
 // 값은 '하한-상한'(상한 0 = 이상). 범위를 먼저, 그다음 'N인 이상'
 const atLeast = (n: number) => ({ value: `${n}-0`, label: `${n}인 이상` });
 const PEOPLE = [
@@ -90,7 +92,7 @@ export function FilterBar({ filters: f, base, set, reset, favCount, quick: quick
     <div ref={mark} className="filters-mark" aria-hidden />
     <section className={`filters${more ? ' more' : ''}${stuck ? ' stuck' : ''}`} aria-label="검색 조건">
       <div className="frow">
-        <MultiSelect label="지역" options={SIDO_OPTS} value={f.sidos} onChange={(v) => set({ sidos: v })} allLabel="전국" />
+        <MultiSelect label="지역" options={SIDO_OPTS} value={f.sidos} onChange={(v) => set({ sidos: v })} allLabel="전국" many={(n) => `${n}곳`} />
         <div className="field date">
           <label htmlFor="f-from">체크인</label>
           <input id="f-from" type="date" min={min} max={max} value={f.from}

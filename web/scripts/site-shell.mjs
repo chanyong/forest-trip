@@ -17,6 +17,10 @@ export const FONT_LINKS = `<link rel="preconnect" href="https://cdn.jsdelivr.net
 const DARK = '--bg:#121614;--surface:#1a201c;--surface-2:#222a25;--line:#2f3933;--line-strong:#46534b;--ink:#e7ece8;--ink-2:#b4bfb8;--ink-3:#939f98;--brand:#7cc79c;--brand-soft:#1f3328;--open:#7cc79c;--new:#f2a65a;--new-soft:#3a2a1a;--rest:#ff8a7a';
 
 export const SHELL_CSS = `
+/* 웹 글꼴이 늦게 와도 줄이 덜 밀리게, Windows 기본 글꼴의 크기를 맞춘 대체 글꼴(이슈 #103) */
+@font-face { font-family: 'Pretendard Fallback'; src: local('Malgun Gothic'); size-adjust: 88%; ascent-override: 108%; descent-override: 27%; line-gap-override: 0%; }
+/* 의견 칸(feedback.js)이 늦게 끼어들어 바닥을 밀지 않게 자리를 잡아 둔다(이슈 #103) */
+.fb-slot{height:121px}.fb-slot:has(+ #site-feedback){display:none}@media (max-width:640px){.fb-slot{height:176px}}
 ${LAYOUT_CSS}html{scrollbar-gutter:stable}
 :root{--bg:#f6f5f0;--surface:#fff;--surface-2:#f0efe8;--line:#e2e0d6;--line-strong:#cfccbf;--ink:#1d2420;--ink-2:#4b5650;--ink-3:#646e68;--brand:#1f5f3f;--brand-soft:#e3efe6;--open:#1f7a4a;--new:#9a4508;--new-soft:#fdf0e3;--rest:#c0392b;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme='light']){${DARK}}}
@@ -24,7 +28,7 @@ ${LAYOUT_CSS}html{scrollbar-gutter:stable}
 :root[data-theme='dark']{${DARK};color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);line-height:1.65;font-family:'Pretendard Variable',Pretendard,system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.65;font-family:'Pretendard Variable',Pretendard,'Pretendard Fallback', system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
 ::selection{background:var(--brand);color:var(--surface)}
 a{color:var(--brand);text-decoration-line:underline;text-decoration-thickness:1px;text-underline-offset:.24em;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
 a:hover{text-decoration-color:currentColor}
@@ -72,11 +76,12 @@ export function siteHeader({ current = '', stats = true } = {}) {
   const links = [
     { href: '/reservation/', label: '예약 일정' },
     ...statsLinks({ enabled: stats }),
+    { href: '/forest/', label: '휴양림 목록' },
     { href: '/faq.html', label: '도움말' },
   ];
   // '예약률 통계'는 탭 셋(/weekly/ · /rank/ · /stats/) 어디서나 지금 위치다
   const inStats = /^\/(weekly|rank|stats)\//.test(current);
-  const mark = (href) => (current === href ? ' aria-current="page"' : current.startsWith(href) || (href === '/rank/' && inStats) ? ' aria-current="true"' : '');
+  const mark = (href) => (current === href || `${current}/` === href ? ' aria-current="page"' : current.startsWith(href) || (href === '/rank/' && inStats) ? ' aria-current="true"' : '');
   return `<header class="top"><div class="in">
   <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">${LOGO}</span><span class="brand-name">숲가자<small> · 전국 자연휴양림 예약 빈자리 찾기</small></span></a>
   <span class="spacer"></span>

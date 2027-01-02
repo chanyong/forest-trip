@@ -27,7 +27,7 @@ export function FavStrip({ status, favs, weekend: { from, to }, onOpen }: Props)
             {r.nearest === null ? <div className="m">지금 빈자리 없음</div> : (
               <>
                 <div>가장 가까운 <span className="d">{fmtDate(addDaysISO(start, r.nearest))}</span></div>
-                <div className="m">이번 주말 {r.weekend.toLocaleString()}객실 · 전체 {r.total.toLocaleString()}건</div>
+                <div className="m">이번 주말 {r.weekend.toLocaleString()}객실 · 객실×날짜 {r.total.toLocaleString()}칸</div>
               </>
             )}
           </button>

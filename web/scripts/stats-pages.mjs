@@ -258,6 +258,7 @@ a.point:hover,a.point:focus-visible{border-color:var(--brand)}
 .point .v{font-size:1.6rem}
 .rank.stbl th,.rank.stbl td{padding:7px 4px}
 .stbl .c-reg,.stbl .reg{display:none}
+.rank.stbl .nm>a~.fsub{display:none}
 .stbl .c-rank{width:12%}
 .stbl .c-val{width:29%}
 .stbl .c-n{width:19%}

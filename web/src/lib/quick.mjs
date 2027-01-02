@@ -1,5 +1,7 @@
 // 첫 화면의 빠른 조건(이슈 #68). 칩은 필터와 같은 값을 읽고 쓴다(따로 상태를 두지 않는다).
 
+import { byRooms } from './rooms.mjs';
+
 const DAY = 864e5;
 const toUTC = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
 const addDays = (iso, n) => new Date(toUTC(iso) + n * DAY).toISOString().slice(0, 10);
@@ -36,11 +38,11 @@ export const changesFilters = (f, patch) => Object.entries(patch).some(([k, v]) 
 
 /** 통계 페이지 링크. config 는 stats-pages.json. 꺼져 있으면 비운다 */
 export const statsLinks = (config) => (config.enabled === true
-  ? [{ href: '/rank/', label: '예약률 통계' }] // 주간 리포트·순위·비교표는 그 안의 탭 셋(이슈 #96)
+  ? [{ href: '/rank/', label: '순위·통계' }] // 주간 리포트·순위·비교표는 그 안의 탭 셋(이슈 #96)
   : []);
 
-/** 지도 목록의 '주말 예약률 높은 순'. 예약률이 없는 곳은 맨 아래, 같으면 빈자리 많은 순 */
-export const byWeekendRate = (a, b) => (b.rate.we ?? -1) - (a.rate.we ?? -1) || b.total - a.total;
+/** 지도 목록의 '주말 예약률 높은 순'. 예약률이 없는 곳은 맨 아래, 같으면 빈 객실 많은 순 */
+export const byWeekendRate = (a, b) => (b.rate.we ?? -1) - (a.rate.we ?? -1) || byRooms(a, b);
 
 /**
  * '조건 더보기' 안에 접혀 있는 조건 가운데 켜진 수(항목당 1). 좁은 화면(narrow)은 인원·검색·주말예약률도 접힌다.
@@ -55,3 +57,22 @@ export const hiddenOnCount = (f, narrow) => [
 export const anyConditionOn = (f, base) => !!(
   hiddenOnCount(f, true) || f.sidos.length || f.from !== base.from || f.to !== base.to
 );
+
+const md = (iso) => `${+iso.slice(5, 7)}.${+iso.slice(8, 10)}`;
+/**
+ * 조건을 건 첫 화면 큰 제목의 앞부분(이슈 #103): '서울/인천/경기 · 1.2 · 4인 이상'. 조건이 없으면 ''.
+ * sidoNames 는 고른 지역 이름. 이름으로 적지 않는 조건은 '조건 N개'로 묶는다
+ */
+export function condTitle(f, base, sidoNames) {
+  if (!anyConditionOn(f, base)) return '';
+  const parts = [];
+  if (f.sidos.length) parts.push(sidoNames.length > 2 ? `${sidoNames[0]} 외 ${sidoNames.length - 1}곳` : sidoNames.join('·'));
+  if (f.from !== base.from || f.to !== base.to) parts.push(f.from === f.to ? md(f.from) : `${md(f.from)}~${md(f.to)}`);
+  if (f.people) parts.push(f.pmax ? `${f.people}~${f.pmax}인` : `${f.people}인 이상`);
+  if (f.kinds.length === 1) parts.push(f.kinds[0] === '01' ? '숙소' : '야영장');
+  if (f.q) parts.push(`'${f.q}'`);
+  // '이번 주말'처럼 기간과 함께 켜지는 '주말·연휴만'은 따로 세지 않는다
+  const rest = [f.nights !== 1, f.weekend && f.from === base.from && f.to === base.to, f.wait, f.mine, f.types.length, f.kinds.length > 1, f.flags.length, f.wdRate, f.weRate, f.pmax && !f.people].filter(Boolean).length;
+  if (rest) parts.push(`${parts.length ? '외 ' : ''}조건 ${rest}개`);
+  return parts.join(' · ');
+}

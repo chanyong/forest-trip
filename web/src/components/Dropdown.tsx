@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { focusLeft } from '../lib/dd-focus.mjs';
 
-interface Option<T extends string> { value: T; label: string }
+interface Option<T extends string> { value: T; label: string; short?: string }
 
 interface Props<T extends string> {
   label: string;
@@ -9,6 +9,7 @@ interface Props<T extends string> {
   value: T[];
   onChange: (v: T[]) => void;
   allLabel?: string;
+  many?: (n: number) => string; // 둘 이상 골랐을 때 적는 말(칸이 좁은 곳)
 }
 
 // 펼침 화살표. 기본 select 의 화살표와 크기·굵기를 맞춘다(글자 '▾' 는 작게 보였다)
@@ -19,7 +20,7 @@ export const Caret = () => (
 );
 
 // 여러 개를 고르는 드롭다운. 버튼에 선택 요약을 보여 주고, 펼치면 체크박스 목록이 나온다.
-export function MultiSelect<T extends string>({ label, options, value, onChange, allLabel = '전체' }: Props<T>) {
+export function MultiSelect<T extends string>({ label, options, value, onChange, allLabel = '전체', many }: Props<T>) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -46,8 +47,8 @@ export function MultiSelect<T extends string>({ label, options, value, onChange,
     };
   }, [open]);
 
-  const names = options.filter((o) => value.includes(o.value)).map((o) => o.label);
-  const summary = names.length === 0 ? allLabel : names.length === 1 ? names[0] : `${names[0]} 외 ${names.length - 1}`;
+  const names = options.filter((o) => value.includes(o.value)).map((o) => o.short ?? o.label);
+  const summary = names.length === 0 ? allLabel : names.length === 1 ? names[0] : many ? many(names.length) : `${names[0]} 외 ${names.length - 1}`;
   const toggle = (v: T) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
 
   return (

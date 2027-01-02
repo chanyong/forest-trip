@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  alternatives, compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, freshIndex, isoOf,
-  type Change, type Filters, type Forest, type Meta, type Status, type View,
+  alternatives, compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, fmtDate, freshIndex, isoOf, SIDOS,
+  type Change, type Filters, type Kind, type Forest, type Meta, type Status, type View,
 } from './lib/data';
 import { alertFromFilters, narrowOptions, openAlerts } from './lib/alerts';
 import { useFavs } from './lib/favs';
@@ -14,7 +14,7 @@ import { SortSelect, TableView } from './components/TableView';
 import { CalendarView } from './components/CalendarView';
 import { GridView } from './components/GridView';
 import { loadNewer } from './lib/live.mjs';
-import { anyConditionOn, changesFilters, quickChips, statsLinks, weekendRange } from './lib/quick.mjs';
+import { anyConditionOn, changesFilters, condTitle, quickChips, statsLinks, weekendRange } from './lib/quick.mjs';
 import statsPages from './lib/stats-pages.json';
 import { trimPast } from './lib/past.mjs';
 import { searchStep, trackAlertClick, trackSearch } from './lib/track.mjs';
@@ -102,6 +102,7 @@ function SiteMenu() {
       <nav id="site-menu" className={`menu-links${open ? ' open' : ''}`} aria-label="주요 메뉴">
         <a href="/reservation/" title="예약 오픈·추첨 일정">예약 일정</a>
         {STATS_LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+        <a href="/forest/">휴양림 목록</a>
         <a className="faq-link" href="/faq.html" title="자주 묻는 질문">도움말</a>
       </nav>
     </div>
@@ -174,8 +175,8 @@ export default function App() {
     const qs = p.toString();
     return `${location.pathname}${qs ? '?' + qs : ''}`;
   };
-  const [toRooms, setToRooms] = useState(false); // '객실 N개 더 보기'로 열면 객실 표 자리부터(이슈 #103)
-  const openForest = useCallback((id: string, rooms = false) => {
+  const [toRooms, setToRooms] = useState<Kind>(); // '객실 N개 더 보기'로 열면 객실 표 자리부터(이슈 #103)
+  const openForest = useCallback((id: string, rooms?: Kind) => {
     setToRooms(rooms);
     opener.current = document.activeElement as HTMLElement | null;
     setForestId(id);
@@ -229,6 +230,18 @@ export default function App() {
     return () => clearTimeout(t);
   }, [notice]);
   const [narrow, setNarrow] = useState(false); // 범위가 넓을 때 좁힌 조건을 고르는 창
+  // 주소의 끝 날짜가 시작보다 앞서면 기간 끝까지 보여 주므로 그렇게 알린다(이슈 #103)
+  const [reversed] = useState(() => { const p = new URLSearchParams(location.search); const a = p.get('from'); const b = p.get('to'); return !!a && !!b && b < a; });
+  // 좁히기 창: 열면 창 안으로 초점, Esc 로 닫고 누른 곳으로 돌아간다(이슈 #103)
+  const narrowBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!narrow) return;
+    const from = document.activeElement as HTMLElement | null;
+    narrowBox.current?.querySelector('button')?.focus();
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { setNarrow(false); from?.focus(); } };
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [narrow]);
   const askAlert = useCallback((place: string, fo?: Forest | null, patch?: Partial<Filters>) => {
     if (!status || !filters) return;
     trackAlertClick(place);
@@ -371,7 +384,10 @@ export default function App() {
             )}
             <FavStrip status={status} favs={favs} weekend={weekendRange(base.from, base.to, 0)} onOpen={openForest} />
             <InstallBanner />
-            <WeekendHead status={status} weekend={weekendRange(base.from, base.to, 0)} />
+            <WeekendHead status={status} weekend={weekendRange(base.from, base.to, 0)} count={withHits.length}
+              beyond={filters.from > base.to ? `예약 자료는 ${fmtDate(base.from, false)}~${fmtDate(base.to, false)} 체크인까지 있어요` : ''}
+              cond={condTitle(filters, base, SIDOS.filter((s) => filters.sidos.includes(s.code)).map((s) => s.name))} />
+            {reversed && filters.to === base.to && <p className="fsub" role="status">주소의 끝 날짜가 시작 날짜보다 앞이라 수집 기간 끝까지 보여 드려요.</p>}
             {(() => {
               const quick = (
                 <div className="quick" ref={quickRef}>
@@ -381,6 +397,10 @@ export default function App() {
                     ))}
                     <button type="button" className="chip" aria-pressed={!!origin} onClick={locate}><span aria-hidden>📍</span> 내 위치</button>
                   </div>
+                  {/* 휴대폰은 결과가 카드와 탭 아래라, 조건을 걸면 바로 가는 단추를 둔다 */}
+                  {anyConditionOn(filters, base) && (
+                    <button type="button" className="chip jump" onClick={() => tabsRef.current?.scrollIntoView({ block: 'start' })}>{withHits.length}곳 보기 ↓</button>
+                  )}
                 </div>
               );
               return (
@@ -447,7 +467,7 @@ export default function App() {
             {withHits.length === 0 ? (
               <div className="panel empty">
                 <p><b>조건에 맞는 빈자리가 없습니다.</b></p>
-                <p className="fsub">기간을 넓히거나, 지역이나 다른 조건을 줄이거나, '대기 포함'을 켜 보세요.</p>
+                <p className="fsub">{filters.from > base.to ? `예약 자료는 ${fmtDate(base.from, false)}~${fmtDate(base.to, false)} 체크인까지 있어요. 그 안에서 날짜를 골라 주세요.` : filters.from > filters.to ? '체크인 끝 날짜가 시작 날짜보다 앞서 있어요. 날짜를 바꿔 주세요.' : "기간을 넓히거나, 지역이나 다른 조건을 줄이거나, '대기 포함'을 켜 보세요."}</p>
                 {alts.length > 0 && (
                   <div className="alts center" role="group" aria-label="조건을 바꿔 보기">
                     <span className="alts-k">조건을 하나만 바꾸면</span>
@@ -476,10 +496,8 @@ export default function App() {
         )}
         {status && <p className="basis">출처 숲나들e 월별 예약현황 · 기준 1박 체크인 날짜, 하루 여러 번 갱신</p>}
         <footer>
-          <p className="netlink"><a href="/network">운영자의 다른 서비스</a></p>
-
           <p>
-            숲가자는 숲나들e(foresttrip.go.kr)에 공개된 월별 예약현황을 주기적으로 모아 보여 주는 <b>비공식 참고용</b> 서비스입니다.
+            숲가자는 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noreferrer" data-ga-item="site">숲나들e(foresttrip.go.kr)</a>에 공개된 월별 예약현황을 주기적으로 모아 보여 주는 <b>비공식 참고용</b> 서비스입니다.
             국립자연휴양림관리소 및 각 지자체와 제휴하지 않았습니다.
           </p>
           <p>
@@ -498,14 +516,15 @@ export default function App() {
             <b>사업자 정보</b> · 대표: 홍지혜(넥스트웨이브) · 사업자등록번호: 311-11-67514
           </p>
           <nav className="links" aria-label="사이트 링크">
-            <a href="/forest/">휴양림별 빈자리</a>
-            <a href="/about">소개</a>
+            <a href="/">빈자리 찾기</a>
+            <a href="/forest/">휴양림 전체 목록</a>
             <a href="/vacancy/all/this-weekend/">이번 주말 빈자리</a>
-            <a href="/reservation/">예약 일정</a>
+            <a href="/reservation/">예약 오픈·추첨 일정</a>
+            <a href="/about">소개</a>
             <a href="/faq.html">자주 묻는 질문</a>
             <a href="/privacy">개인정보처리방침</a>
             <a href="/terms">이용약관</a>
-            <a href="https://www.foresttrip.go.kr" target="_blank" rel="noreferrer" data-ga-item="site">숲나들e</a>
+            <a href="/network">운영자의 다른 서비스</a>
           </nav>
         </footer>
       </main>
@@ -518,7 +537,7 @@ export default function App() {
       )}
       {narrow && (
         <div className="narrow-back" onClick={() => setNarrow(false)}>
-          <div className="narrow" role="dialog" aria-label="알림 범위 좁히기" onClick={(e) => e.stopPropagation()}>
+          <div className="narrow" ref={narrowBox} role="dialog" aria-modal="true" aria-label="알림 범위 좁히기" onClick={(e) => e.stopPropagation()}>
             <b>전국·긴 기간은 알림이 너무 많아져요</b>
             <p>아래 중 하나를 고르면 바로 알림 신청 창이 열려요.</p>
             <div className="narrow-opts">

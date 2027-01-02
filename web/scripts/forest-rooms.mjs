@@ -13,6 +13,7 @@ const BUCKETS = [
   ['정원 정보 없음', (c) => !(c > 0)],
 ];
 const num = (n) => n.toLocaleString('en-US');
+const PRICE_HEADS = ['비수기 평일', '비수기 주말', '성수기 평일', '성수기 주말'];
 const wrap = (html) => `<div style="overflow-x:auto;margin-top:8px">${html}</div>`;
 const h3 = (t) => `<h3 style="font-size:1rem;margin:20px 0 6px">${t}</h3>`;
 
@@ -45,8 +46,8 @@ function typeTable(k, classes) {
 
 function priceTable(k, gs) {
   const cell = (p) => (p ? (p[0] === p[1] ? num(p[0]) : `${num(p[0])}~${num(p[1])}`) : '-');
-  const rows = capacityPrices(gs).map((b) => `<tr><td>${b.label}</td><td class="val">${b.n}${UNIT[k]}</td>${b.prices.map((p) => `<td class="val">${cell(p)}</td>`).join('')}</tr>`);
-  return wrap(`<table class="rank"><thead><tr><th>정원</th><th>수량</th><th>비수기 평일</th><th>비수기 주말</th><th>성수기 평일</th><th>성수기 주말</th></tr></thead><tbody>${rows.join('')}</tbody></table>`);
+  const rows = capacityPrices(gs).map((b) => `<tr><td>${b.label}</td><td class="val">${b.n}${UNIT[k]}</td>${b.prices.map((p, i) => `<td class="val" data-l="${PRICE_HEADS[i]}">${cell(p)}</td>`).join('')}</tr>`);
+  return wrap(`<table class="rank ptbl"><thead><tr><th>정원</th><th>수량</th>${PRICE_HEADS.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`);
 }
 
 /** 객실 구성과 정원별 요금표. 숙소와 야영장을 나눈다. 객실 목록이 없으면 빈 문자열 */

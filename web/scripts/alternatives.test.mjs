@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rolldown } from 'rolldown';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,6 +14,7 @@ const m = await import(pathToFileURL(out).href);
 
 // 2026-12-24(목)부터 16일. 12.25(금)=1, 12.26(토)=2, 다음 주말 1.1(금)=8, 1.2(토)=9
 const DAYS = 16;
+const readSrc = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
 const s = (...open) => Array.from({ length: DAYS }, (_, i) => (open.includes(i) ? 'A' : 'F')).join('');
 const w = (i) => Array.from({ length: DAYS }, (_, k) => (k === i ? '1' : 'F')).join('');
 const room = (id, kind, cap, won, str) => ({ id, kind, cls: '', name: id, cap, area: '', flags: '', maxNights: null, s: str, ...(won ? { pr: [0, won, 0, 0] } : {}) });
@@ -144,4 +145,31 @@ test('가격순은 화면에 보이는 값으로, 숙소 먼저·야영장만 �
   ]);
   const order = m.compute(st, cond({ ...WEEKEND, people: 4, sort: 'price' })).map((r) => r.forest.id);
   assert.deepEqual(order, ['cheap', 'dear', 'camp', 'none']);
+});
+
+test('빈 객실순은 화면의 큰 수(가장 가까운 날의 객실 수)로 줄 세우고, 빠른 보기도 같은 날짜·같은 수', () => {
+  const st = mkStatus([
+    forest('합계큼', '1', [room('x1', '01', 8, 1, s(1, 2, 3, 4, 5, 6))]),
+    forest('가까운날많음', '1', [room('y1', '01', 4, 1, s(3)), room('y2', '01', 10, 1, s(3)), room('y3', '02', 4, 1, s(3))]),
+  ]);
+  const rows = m.compute(st, { ...base, sort: 'count' });
+  assert.deepEqual(rows.map((r) => [r.forest.id, m.nearestRooms(r), r.total]), [['가까운날많음', 3, 3], ['합계큼', 1, 6]]);
+  for (const patch of [{}, { from: '2026-12-27' }, { kinds: ['01'], people: 8 }]) {
+    const f = { ...base, ...patch, sidos: ['2'], q: '없는 이름' }; // 휴양림을 고르는 조건은 빠른 보기에서 빠진다
+    for (const fo of st.forests) {
+      const row = m.compute(st, { ...base, ...patch }).find((r) => r.forest.id === fo.id);
+      const drawer = m.forestResult(st, fo, f);
+      assert.deepEqual([drawer.first, m.nearestRooms(drawer), drawer.total], [row.first, m.nearestRooms(row), row.total], `${fo.id} ${JSON.stringify(patch)}`);
+    }
+  }
+  assert.match(readSrc('components/ForestDrawer.tsx'), /forestResult\(status, f, filters\)/);
+  assert.match(readSrc('components/TableView.tsx'), /\{nearestRooms\(r\)\}개/);
+});
+
+test('지도 옆 목록의 빈 객실순도 목록과 같은 비교 함수를 쓴다', () => {
+  const r = (total, n) => ({ total, first: 0, hitDates: new Map([[0, n]]) });
+  assert.deepEqual([r(60, 1), r(3, 3), r(9, 3)].sort(m.byRooms).map((x) => x.total), [9, 3, 60]);
+  const map = readSrc('components/MapView.tsx');
+  assert.match(map, /count: byRooms,/);
+  assert.doesNotMatch(map, /[ab]\.total - [ab]\.total/);
 });
