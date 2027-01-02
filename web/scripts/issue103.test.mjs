@@ -64,14 +64,10 @@ test('방문자 화면에 만드는 쪽 메모를 두지 않는다', () => {
 
 test('둘째 PR: 조건 제목·야영장 안내·바닥글 메뉴', async () => {
   const { condTitle } = await import('../src/lib/quick.mjs');
-  const { noCampBooking } = await import('../src/lib/rooms.mjs');
   const base = { sidos: [], types: [], kinds: [], from: '2027-01-02', to: '2027-02-28', nights: 1, weekend: false, wait: false, mine: false, people: 0, pmax: 0, q: '', flags: [], wdRate: '', weRate: '' };
   assert.equal(condTitle(base, base, []), '');
   assert.equal(condTitle({ ...base, sidos: ['1'], from: '2027-01-02', to: '2027-01-02', people: 4 }, base, ['서울/인천/경기']), '서울/인천/경기 · 1.2 · 4인 이상');
   assert.equal(condTitle({ ...base, wait: true }, base, []), '조건 1개');
-  assert.equal(noCampBooking({ booking: { '02': { we: [0, 10], wd: [0, 20] } } }), true);
-  assert.equal(noCampBooking({ booking: { '02': { we: [1, 10], wd: [0, 20] } } }), false);
-  assert.equal(noCampBooking({ booking: {} }), false);
   const navOf = (f) => /<nav[^>]*aria-label="사이트 링크">([\s\S]*?)<\/nav>/.exec(read(f))[1]
     .match(/href="[^"]+">[^<]+/g);
   const home = navOf('src/App.tsx');
@@ -84,4 +80,14 @@ test('둘째 PR: 의견 칸 자리, 대체 글꼴, 별점 기준, 그리드 머�
   for (const f of ['src/index.css', 'scripts/site-shell.mjs']) assert.match(read(f), /font-family: 'Pretendard Fallback'; src: local\('Malgun Gothic'\)/, f);
   assert.match(read('src/components/Reviews.tsx'), /n\.v >= MIN_REVIEWS \? n\.s : null/);
   assert.match(read('src/components/GridView.tsx'), /topName \|\| '휴양림 \/ 객실'/);
+});
+
+test('야영장 안내는 받는 칸이 10개 이상이고 예약이 하나도 없을 때만, 본 기간과 함께', async () => {
+  const { campNote } = await import('../src/lib/rooms.mjs');
+  const camp = (str) => ({ goods: [{ kind: '02', s: str }] });
+  assert.match(campNote(camp('.' + 'A'.repeat(12)), '2027-01-01'), /^1\/2~1\/13 야영장에 예약된 자리가 하나도 없어요/);
+  assert.equal(campNote(camp('A'), '2027-01-01'), null, '받는 칸 1개는 근거가 못 된다');
+  assert.equal(campNote(camp('A'.repeat(20) + 'F'), '2027-01-01'), null);
+  assert.equal(campNote(camp('A'.repeat(20) + '1'), '2027-01-01'), null);
+  assert.equal(campNote({ goods: [{ kind: '01', s: 'A'.repeat(20) }] }, '2027-01-01'), null);
 });

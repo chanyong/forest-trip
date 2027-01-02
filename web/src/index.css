@@ -765,3 +765,6 @@ main.wrap { padding-top: 16px; }
 /* 빈 객실 수와 객실×날짜 칸 수는 한 줄씩(이슈 #103) */
 .ftable td.c-count, .ftable td.c-count .num { white-space: nowrap; }
 @media (max-width: 640px) { .ftable td.c-count { gap: 4px; margin-right: 0; } .ftable td.c-count .fsub { font-size: 11.5px; } }
+
+/* 바닥글 문단 속 링크는 글줄 그대로(줄 간격이 벌어지지 않게, 이슈 #103) */
+footer p a { display: inline; min-height: 0; padding: 0; }

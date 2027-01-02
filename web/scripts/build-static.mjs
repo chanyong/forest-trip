@@ -19,7 +19,7 @@ import { policyInfo } from '../src/lib/policy.mjs';
 import { networkLinks } from '../src/lib/network.mjs';
 import { buildLlmsTxt } from './llms.mjs';
 import { buildWeekendJson } from './weekend.mjs';
-import { CAMP_NOTE, noCampBooking } from '../src/lib/rooms.mjs';
+import { campNote } from '../src/lib/rooms.mjs';
 import { loadHistory, trendSection } from './trend.mjs';
 import { computeStats, historySeries, insightsBody } from './insights.mjs';
 import { detailSection } from './forest-detail.mjs';
@@ -453,14 +453,14 @@ for (const f of pageForests) {
 ${stampLine}
 <div class="cards">
   ${kinds.map((k) => `<div class="card"><div class="k">${kindName(k)}</div><div class="v">${countOf(k)}<small>${k === '01' ? '실' : '곳'}</small></div></div>`).join('')}
-  <div class="card"><div class="k">예약가능 객실·날짜</div><div class="v">${total.toLocaleString()}<small>건</small></div></div>
+  <div class="card"><div class="k">예약가능 객실×날짜</div><div class="v">${total.toLocaleString()}<small>칸</small></div></div>
   <div class="card"><div class="k">가장 가까운 빈자리</div><div class="v">${nearest ? mdw(nearest) : '없음'}</div></div>
   <div class="card"><div class="k">주말(금·토·연휴 전날) 빈자리</div><div class="v">${weekendDates.length}<small>일</small></div></div>
   ${prices.map(([k, p]) => `<div class="card"><div class="k">${kindName(k)} 주말 1박 평균</div><div class="v">${fmtWon(p)}</div></div>`).join('')}
   ${kinds.map((k) => { const r = rateOf(f, k); return r.we != null || r.wd != null ? `<div class="card"><div class="k">${kindName(k)} 예약률(주말/평일)</div><div class="v">${r.we ?? '-'}%<small>/ ${r.wd ?? '-'}%</small></div></div>` : ''; }).join('')}
 </div>
 ${forestRank(f.id)}
-${noCampBooking(f) ? `<p class="note">${CAMP_NOTE}</p>` : ''}
+${campNote(f, start) ? `<p class="note">${campNote(f, start)}</p>` : ''}
 <div class="actions">
   <a class="btn primary" href="/?forest=${encodeURIComponent(f.id)}">객실별 날짜 자세히 보기</a>
   ${favButton(f.id, esc)}

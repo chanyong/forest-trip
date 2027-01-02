@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { focusLeft } from '../lib/dd-focus.mjs';
 
-interface Option<T extends string> { value: T; label: string }
+interface Option<T extends string> { value: T; label: string; short?: string }
 
 interface Props<T extends string> {
   label: string;
@@ -46,7 +46,7 @@ export function MultiSelect<T extends string>({ label, options, value, onChange,
     };
   }, [open]);
 
-  const names = options.filter((o) => value.includes(o.value)).map((o) => o.label);
+  const names = options.filter((o) => value.includes(o.value)).map((o) => o.short ?? o.label);
   const summary = names.length === 0 ? allLabel : names.length === 1 ? names[0] : `${names[0]} 외 ${names.length - 1}`;
   const toggle = (v: T) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
 

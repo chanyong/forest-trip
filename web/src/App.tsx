@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  alternatives, compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, freshIndex, isoOf, SIDOS,
+  alternatives, compute, defaultFilters, firstDataIdx, filtersFromURL, filtersToURL, fmtDate, freshIndex, isoOf, SIDOS,
   type Change, type Filters, type Kind, type Forest, type Meta, type Status, type View,
 } from './lib/data';
 import { alertFromFilters, narrowOptions, openAlerts } from './lib/alerts';
@@ -385,6 +385,7 @@ export default function App() {
             <FavStrip status={status} favs={favs} weekend={weekendRange(base.from, base.to, 0)} onOpen={openForest} />
             <InstallBanner />
             <WeekendHead status={status} weekend={weekendRange(base.from, base.to, 0)} count={withHits.length}
+              beyond={filters.from > base.to ? `예약 자료는 ${fmtDate(base.from, false)}~${fmtDate(base.to, false)} 체크인까지 있어요` : ''}
               cond={condTitle(filters, base, SIDOS.filter((s) => filters.sidos.includes(s.code)).map((s) => s.name))} />
             {reversed && filters.to === base.to && <p className="fsub" role="status">주소의 끝 날짜가 시작 날짜보다 앞이라 수집 기간 끝까지 보여 드려요.</p>}
             {(() => {
@@ -466,7 +467,7 @@ export default function App() {
             {withHits.length === 0 ? (
               <div className="panel empty">
                 <p><b>조건에 맞는 빈자리가 없습니다.</b></p>
-                <p className="fsub">{filters.from > filters.to ? '체크인 끝 날짜가 시작 날짜보다 앞서 있어요. 날짜를 바꿔 주세요.' : "기간을 넓히거나, 지역이나 다른 조건을 줄이거나, '대기 포함'을 켜 보세요."}</p>
+                <p className="fsub">{filters.from > base.to ? `예약 자료는 ${fmtDate(base.from, false)}~${fmtDate(base.to, false)} 체크인까지 있어요. 그 안에서 날짜를 골라 주세요.` : filters.from > filters.to ? '체크인 끝 날짜가 시작 날짜보다 앞서 있어요. 날짜를 바꿔 주세요.' : "기간을 넓히거나, 지역이나 다른 조건을 줄이거나, '대기 포함'을 켜 보세요."}</p>
                 {alts.length > 0 && (
                   <div className="alts center" role="group" aria-label="조건을 바꿔 보기">
                     <span className="alts-k">조건을 하나만 바꾸면</span>

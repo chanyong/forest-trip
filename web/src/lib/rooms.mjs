@@ -8,9 +8,25 @@ export function previewRooms(goods, limit = ROOM_PREVIEW) {
   return { shown: sorted.slice(0, limit), more: Math.max(0, sorted.length - limit) };
 }
 
-/** 야영장 칸이 있는데 예약된 자리(완료·대기)가 하나도 없는가. 운영 여부는 자료로 알 수 없어 확인을 권한다 */
-export const noCampBooking = (forest) => {
-  const b = forest.booking?.['02'];
-  return !!b && b.we[1] + b.wd[1] > 0 && b.we[0] + b.wd[0] === 0;
-};
-export const CAMP_NOTE = '야영장은 예약된 자리가 하나도 없어요. 운영 중인지 숲나들e에서 확인해 주세요.';
+/** 받는 칸이 이보다 적으면 '예약이 없다'고 말할 근거가 못 된다(예약률 표본 기준과 같은 10) */
+const CAMP_MIN = 10;
+const md = (iso) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/** 야영장에 예약된 자리(완료·대기)가 하나도 없으면 안내 문장, 아니면 null. start 는 객실 칸 문자열의 첫 날(YYYY-MM-DD) */
+export function campNote(forest, start) {
+  let first = Infinity, last = -1, cells = 0;
+  for (const g of forest.goods) {
+    if (g.kind !== '02') continue;
+    for (let i = 0; i < g.s.length; i++) {
+      const c = g.s[i];
+      if (c === 'F' || (c >= '1' && c <= '9')) return null;
+      if (c !== 'A') continue;
+      cells++;
+      if (i < first) first = i;
+      if (i > last) last = i;
+    }
+  }
+  if (cells < CAMP_MIN) return null;
+  return `${md(addDays(start, first))}~${md(addDays(start, last))} 야영장에 예약된 자리가 하나도 없어요. 운영 중인지 숲나들e에서 확인해 주세요.`;
+}
