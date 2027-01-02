@@ -34,8 +34,8 @@ test('새로 빈 객실은 미리보기에서 빠지지 않는다', () => {
 test('0건이 된 휴양림에는 펼친 빈 줄을 남기지 않고, 더 보기는 객실 표 자리로 연다', () => {
   const t = read('src/components/TableView.tsx');
   assert.match(t, /isOpen && r\.total > 0 \? previewRooms/);
-  assert.match(t, /onOpen\(f\.id, true\)/);
-  assert.match(read('src/components/ForestDrawer.tsx'), /toRooms\) panel\.current\?\.querySelector\('\.legend'\)\?\.scrollIntoView/);
+  assert.match(t, /onOpen\(f\.id, r\.goods\.every/);
+  assert.match(read('src/components/ForestDrawer.tsx'), /toRooms\) panel\.current\?\.querySelector\(toRooms === '02'/);
 });
 
 test('객실별 목록은 좁은 날짜 칸이 아니라 휴양림 줄 아래 전체 폭에 둔다', () => {
@@ -60,4 +60,28 @@ test('방문자 화면에 만드는 쪽 메모를 두지 않는다', () => {
   assert.match(note, /^<details class="note miscount"><summary><b>예약률이 실제보다 높게/);
   assert.doesNotMatch(note, /원래 값|다시 계산/);
   assert.doesNotMatch(read('scripts/insights.mjs').split('return `').join(''), /\(초판\)|빌드 때마다 새로 계산합니다/);
+});
+
+test('둘째 PR: 조건 제목·야영장 안내·바닥글 메뉴', async () => {
+  const { condTitle } = await import('../src/lib/quick.mjs');
+  const { noCampBooking } = await import('../src/lib/rooms.mjs');
+  const base = { sidos: [], types: [], kinds: [], from: '2027-01-02', to: '2027-02-28', nights: 1, weekend: false, wait: false, mine: false, people: 0, pmax: 0, q: '', flags: [], wdRate: '', weRate: '' };
+  assert.equal(condTitle(base, base, []), '');
+  assert.equal(condTitle({ ...base, sidos: ['1'], from: '2027-01-02', to: '2027-01-02', people: 4 }, base, ['서울/인천/경기']), '서울/인천/경기 · 1.2 · 4인 이상');
+  assert.equal(condTitle({ ...base, wait: true }, base, []), '조건 1개');
+  assert.equal(noCampBooking({ booking: { '02': { we: [0, 10], wd: [0, 20] } } }), true);
+  assert.equal(noCampBooking({ booking: { '02': { we: [1, 10], wd: [0, 20] } } }), false);
+  assert.equal(noCampBooking({ booking: {} }), false);
+  const navOf = (f) => /<nav[^>]*aria-label="사이트 링크">([\s\S]*?)<\/nav>/.exec(read(f))[1]
+    .match(/href="[^"]+">[^<]+/g);
+  const home = navOf('src/App.tsx');
+  assert.equal(home.length, 9);
+  for (const f of ['public/about.html', 'public/faq.html', 'public/privacy.html', 'public/terms.html', 'scripts/build-static.mjs']) assert.deepEqual(navOf(f), home, f);
+});
+
+test('둘째 PR: 의견 칸 자리, 대체 글꼴, 별점 기준, 그리드 머리 이름', () => {
+  for (const f of ['public/about.html', 'public/privacy.html', 'public/terms.html']) assert.match(read(f), /class="fb-slot"[^>]*><\/div>\s*<footer>/, f);
+  for (const f of ['src/index.css', 'scripts/site-shell.mjs']) assert.match(read(f), /font-family: 'Pretendard Fallback'; src: local\('Malgun Gothic'\)/, f);
+  assert.match(read('src/components/Reviews.tsx'), /n\.v >= MIN_REVIEWS \? n\.s : null/);
+  assert.match(read('src/components/GridView.tsx'), /topName \|\| '휴양림 \/ 객실'/);
 });

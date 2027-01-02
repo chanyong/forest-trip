@@ -65,8 +65,8 @@ test('바뀌는 값이 없으면 방문 기록을 남기지 않도록 알려 준
 });
 
 test('통계 링크는 설정이 꺼지면 없다', () => {
-  assert.deepEqual(statsLinks({ enabled: true }).map((l) => l.href), ['/rank/']); // 머리글은 '예약률 통계' 하나(#96)
-  assert.equal(statsLinks({ enabled: true })[0].label, '예약률 통계');
+  assert.deepEqual(statsLinks({ enabled: true }).map((l) => l.href), ['/rank/']); // 머리글은 '순위·통계' 하나(#96)
+  assert.equal(statsLinks({ enabled: true })[0].label, '순위·통계');
   assert.deepEqual(statsLinks({ enabled: false }), []);
 });
 
