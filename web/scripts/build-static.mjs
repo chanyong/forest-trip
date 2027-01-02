@@ -19,6 +19,7 @@ import { policyInfo } from '../src/lib/policy.mjs';
 import { networkLinks } from '../src/lib/network.mjs';
 import { buildLlmsTxt } from './llms.mjs';
 import { buildWeekendJson } from './weekend.mjs';
+import { CAMP_NOTE, noCampBooking } from '../src/lib/rooms.mjs';
 import { loadHistory, trendSection } from './trend.mjs';
 import { computeStats, historySeries, insightsBody } from './insights.mjs';
 import { detailSection } from './forest-detail.mjs';
@@ -258,6 +259,9 @@ ul.flist li:has(>a):hover{border-color:var(--brand)}
 @media (prefers-reduced-motion: reduce) { .netband ul a { transition: none; } .netband ul a:hover { transform: none; } }
 @media (max-width:600px){h1{font-size:1.4rem}h2{margin-top:32px}th,td{padding:8px}.hide-sm{display:none}.rank{font-size:.82rem}.rank th,.rank td{padding:8px 5px}.card{flex-basis:45%}.cards>.card{flex-basis:45%!important}.chips a{min-height:40px}.tags{gap:4px}.tags a{min-height:34px;padding:0 9px;font-size:.78rem}table{font-size:.85rem}td>div[data-d],td>div[data-d]~div.fsub{display:block;margin:0;padding:1px 0;border:0}table:has(td>div[data-d]) td:first-child{width:7.6em}.cal th,.cal td{padding:8px 6px}.cal td:first-child{width:4.6em}.fsub>a:only-child[href^="/?forest="]{margin-top:2px;padding:0 8px}}
 @media (pointer:coarse),(max-width:960px){.chips a,.tags a,.weeknav a,.fsub>a:only-child[href^="/?forest="]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}details>summary{min-height:44px;min-width:44px}summary.fsub{white-space:nowrap}ul.flist a{min-height:44px}ul.weeks li>a{display:inline-flex;align-items:center;min-height:44px}.crumb a{display:inline-flex;align-items:center;min-height:44px;min-width:24px;justify-content:center}}
+/* 휴대폰: 요금표는 오른쪽이 잘리지 않게 정원 한 줄에 요금 두 줄(이슈 #103) */
+@media (max-width:600px){.ptbl thead{display:none}.ptbl,.ptbl tbody{display:block}.ptbl tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}.ptbl td{border:0;white-space:nowrap}.ptbl td[data-l]::before{content:attr(data-l);display:block;font-size:.72rem;color:var(--ink-3)}}
+@media (pointer:coarse){h2 .fsub a{display:inline-flex;align-items:center;min-height:44px}}
 .meta-line{margin:6px 0 0;font-size:.88rem;color:var(--ink-2)}
 .basisbox{margin-top:40px;border-top:1px solid var(--line)}
 .basisbox>summary{display:flex;align-items:center;min-height:48px;cursor:pointer;font-weight:700;color:var(--brand)}
@@ -328,6 +332,7 @@ ${siteHeader({ current: urlPath, stats: statsEnabled(STATS_FILE) })}
 ${body}
 </main>
 ${HIDE_PAST_JS}
+${urlPath === '/network' ? '' : '<div class="fb-slot" aria-hidden="true"></div>'}
 <footer>
   <p>숲가자는 숲나들e(foresttrip.go.kr)에 공개된 월별 예약현황을 하루 여러 번 모아 보여 주는 <b>비공식 참고용</b> 서비스입니다. 실제 예약 가능 여부는 수집 이후 바뀌었을 수 있으니 예약·결제는 <a href="https://www.foresttrip.go.kr" target="_blank" rel="noopener">숲나들e</a>에서 확인하세요.</p>
   <nav aria-label="사이트 링크"><a href="/">빈자리 찾기</a><a href="/forest/">휴양림 전체 목록</a><a href="/vacancy/all/this-weekend/">이번 주말 빈자리</a><a href="/reservation/">예약 오픈·추첨 일정</a><a href="/about">소개</a><a href="/faq.html">자주 묻는 질문</a><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/network">운영자의 다른 서비스</a></nav>
@@ -351,7 +356,7 @@ const write = (rel, html) => {
     description: '숲가자를 운영하는 넥스트웨이브가 만든 다른 서비스 목록입니다.',
     body: `<h1>운영자의 다른 서비스</h1>
 <p class="lead">숲가자는 넥스트웨이브가 운영합니다. 같은 운영자가 만든 다른 서비스입니다.</p>`,
-  }).replace('</main>', '</main>\n' + networkBand).replace('<meta name="viewport"', '<meta name="robots" content="noindex,follow" />\n<meta name="viewport"');
+  }).replace('</main>', '</main>\n' + networkBand.replace('<div class="netwrap">', '<div class="netwrap"><div class="fb-slot" aria-hidden="true"></div>')).replace('<meta name="viewport"', '<meta name="robots" content="noindex,follow" />\n<meta name="viewport"');
   write('network', html);
 }
 const stampLine = `<p class="stamp">마지막 갱신 ${esc(kstTime)} · 출처 숲나들e 월별 예약현황 · 1박 체크인 기준, 하루 여러 번 갱신</p>
@@ -455,6 +460,7 @@ ${stampLine}
   ${kinds.map((k) => { const r = rateOf(f, k); return r.we != null || r.wd != null ? `<div class="card"><div class="k">${kindName(k)} 예약률(주말/평일)</div><div class="v">${r.we ?? '-'}%<small>/ ${r.wd ?? '-'}%</small></div></div>` : ''; }).join('')}
 </div>
 ${forestRank(f.id)}
+${noCampBooking(f) ? `<p class="note">${CAMP_NOTE}</p>` : ''}
 <div class="actions">
   <a class="btn primary" href="/?forest=${encodeURIComponent(f.id)}">객실별 날짜 자세히 보기</a>
   ${favButton(f.id, esc)}

@@ -241,7 +241,7 @@ ${statsNotice({ asOf, leftOut: weekendLeftOut(snapshot, region?.code), extra: `<
   const maxOpen = openRows[0]?.open || 1;
   const openHtml = openRows.length ? `<section>
 <h2>이번 주말 객실이 많이 남은 곳</h2>
-<p class="histnote">숙소만, 받는 칸 ${MIN_SAMPLE}개 이상인 곳입니다.</p>
+<p class="histnote">숙소만, 객실이 적은 곳은 뺐어요.</p>
 ${ranks(openRows.slice(0, 8).map((r, i) => ({ ...r, rank: i + 1 })), (r) => bar((r.open / maxOpen) * 100), (r) => `${num(r.open)}건`)}
 <a class="dmore" href="/vacancy/all/this-weekend/">이번 주말 전국 빈자리 보기</a>
 </section>` : '';
