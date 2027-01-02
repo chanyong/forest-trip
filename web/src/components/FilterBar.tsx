@@ -92,7 +92,7 @@ export function FilterBar({ filters: f, base, set, reset, favCount, quick: quick
     <div ref={mark} className="filters-mark" aria-hidden />
     <section className={`filters${more ? ' more' : ''}${stuck ? ' stuck' : ''}`} aria-label="검색 조건">
       <div className="frow">
-        <MultiSelect label="지역" options={SIDO_OPTS} value={f.sidos} onChange={(v) => set({ sidos: v })} allLabel="전국" />
+        <MultiSelect label="지역" options={SIDO_OPTS} value={f.sidos} onChange={(v) => set({ sidos: v })} allLabel="전국" many={(n) => `${n}곳`} />
         <div className="field date">
           <label htmlFor="f-from">체크인</label>
           <input id="f-from" type="date" min={min} max={max} value={f.from}

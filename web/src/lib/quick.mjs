@@ -1,5 +1,7 @@
 // 첫 화면의 빠른 조건(이슈 #68). 칩은 필터와 같은 값을 읽고 쓴다(따로 상태를 두지 않는다).
 
+import { byRooms } from './rooms.mjs';
+
 const DAY = 864e5;
 const toUTC = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
 const addDays = (iso, n) => new Date(toUTC(iso) + n * DAY).toISOString().slice(0, 10);
@@ -39,8 +41,8 @@ export const statsLinks = (config) => (config.enabled === true
   ? [{ href: '/rank/', label: '순위·통계' }] // 주간 리포트·순위·비교표는 그 안의 탭 셋(이슈 #96)
   : []);
 
-/** 지도 목록의 '주말 예약률 높은 순'. 예약률이 없는 곳은 맨 아래, 같으면 빈자리 많은 순 */
-export const byWeekendRate = (a, b) => (b.rate.we ?? -1) - (a.rate.we ?? -1) || b.total - a.total;
+/** 지도 목록의 '주말 예약률 높은 순'. 예약률이 없는 곳은 맨 아래, 같으면 빈 객실 많은 순 */
+export const byWeekendRate = (a, b) => (b.rate.we ?? -1) - (a.rate.we ?? -1) || byRooms(a, b);
 
 /**
  * '조건 더보기' 안에 접혀 있는 조건 가운데 켜진 수(항목당 1). 좁은 화면(narrow)은 인원·검색·주말예약률도 접힌다.

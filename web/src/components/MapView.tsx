@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl, MAP_STYLE } from '../lib/maplibre';
-import { addDaysISO, byPrice, compactNum, fmtDate, fmtWon, isoOf, kindName, nearestRooms, reviewTotal, type Filters, type ForestResult, type Status } from '../lib/data';
+import { addDaysISO, byPrice, compactNum, fmtDate, fmtWon, isoOf, kindName, byRooms, nearestRooms, SORTS, reviewTotal, type Filters, type ForestResult, type Status } from '../lib/data';
 import { Reviews } from './Reviews';
 import { MIN_REVIEWS } from '../lib/rank.mjs';
 import { RateBars } from './Rate';
@@ -61,7 +61,7 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
     markers.current.forEach((mk) => mk.remove());
     markers.current = [];
     // 빈자리 많은 곳이 위에 보이도록 적은 순서로 추가
-    const sorted = [...located].sort((a, b) => a.total - b.total);
+    const sorted = [...located].sort((a, b) => byRooms(b, a));
     for (const r of sorted) {
       const el = document.createElement('div');
       el.className = `pin ${level(nearestRooms(r))}${sel === r.forest.id ? ' sel' : ''}`;
@@ -106,10 +106,10 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
   const inView = located
     .filter((r) => !bounds || bounds.contains([r.forest.lng!, r.forest.lat!]))
     .sort({
-      count: (a: ForestResult, b: ForestResult) => b.total - a.total,
+      count: byRooms,
       rate: byWeekendRate,
       review: (a: ForestResult, b: ForestResult) => reviewTotal(b.forest) - reviewTotal(a.forest),
-      price: (a: ForestResult, b: ForestResult) => byPrice(a, b) || b.total - a.total,
+      price: (a: ForestResult, b: ForestResult) => byPrice(a, b) || byRooms(a, b),
     }[order]);
   // 머리 숫자는 목록의 '곳'과 같은 대상(빈자리 있는 곳)을 센다. 빈자리 없는 곳은 따로 적는다(이슈 #101)
   const inViewEmpty = inView.filter((r) => !r.total).length;
@@ -127,7 +127,7 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
           <div className="hd">
             <span>지도 영역 안 <b>{inView.length - inViewEmpty}</b>곳{inViewEmpty > 0 && <small>빈자리 없음 {inViewEmpty}곳</small>}</span>
             <select aria-label="목록 정렬" value={order} onChange={(e) => setOrder(e.target.value as Order)}>
-              <option value="count">빈자리 많은 순</option>
+              <option value="count">{SORTS.find((o) => o.value === 'count')!.label}</option>
               <option value="rate">주말 예약률 높은 순</option>
               <option value="review">리뷰 많은 순</option>
               <option value="price">주말 요금 낮은 순</option>

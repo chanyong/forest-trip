@@ -99,8 +99,8 @@ test('초기화는 조건이 하나라도 켜지면 보이고, 보기 방식·�
 });
 
 test('지도의 주말 예약률 순: 높은 곳 먼저, 같으면 빈자리 많은 순, 예약률이 없으면 맨 아래', () => {
-  const r = (id, we, total) => ({ id, rate: { we }, total });
-  const list = [r('none', null, 900), r('low', 0, 5), r('high', 80, 1), r('tieFew', 40, 2), r('tieMany', 40, 30)];
+  const r = (id, we, total, n = total) => ({ id, rate: { we }, total, first: 0, hitDates: new Map([[0, n]]) }); // n = 가장 가까운 날의 객실 수
+  const list = [r('none', null, 900), r('low', 0, 5), r('high', 80, 1), r('tieFew', 40, 60, 1), r('tieMany', 40, 30, 3)];
   assert.deepEqual(list.sort(byWeekendRate).map((x) => x.id), ['high', 'tieMany', 'tieFew', 'low', 'none']);
 });
 

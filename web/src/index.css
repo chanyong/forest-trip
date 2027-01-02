@@ -604,7 +604,7 @@ footer .links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
   .frow:first-child > * { flex-shrink: 0; }
   .frow:first-child > .dd { flex-shrink: 1; min-width: 0; }
   .frow:first-child > .dd .dd-btn { max-width: 100%; }
-  .frow:first-child > .field.search { flex-shrink: 1; min-width: 60px; }
+  .frow:first-child > .field.search { flex-shrink: 1; min-width: 98px; }
   .frow > .quick { margin: 0 0 0 auto; }
   .filters .field.search input[type='search']::placeholder { letter-spacing: -0.04em; }
   .quick .quick-chips { flex-wrap: nowrap; gap: 4px; }

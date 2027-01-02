@@ -165,3 +165,11 @@ test('빈 객실순은 화면의 큰 수(가장 가까운 날의 객실 수)로 
   assert.match(readSrc('components/ForestDrawer.tsx'), /forestResult\(status, f, filters\)/);
   assert.match(readSrc('components/TableView.tsx'), /\{nearestRooms\(r\)\}개/);
 });
+
+test('지도 옆 목록의 빈 객실순도 목록과 같은 비교 함수를 쓴다', () => {
+  const r = (total, n) => ({ total, first: 0, hitDates: new Map([[0, n]]) });
+  assert.deepEqual([r(60, 1), r(3, 3), r(9, 3)].sort(m.byRooms).map((x) => x.total), [9, 3, 60]);
+  const map = readSrc('components/MapView.tsx');
+  assert.match(map, /count: byRooms,/);
+  assert.doesNotMatch(map, /[ab]\.total - [ab]\.total/);
+});

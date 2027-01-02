@@ -1,6 +1,7 @@
 // 수집 데이터 타입, 날짜 유틸, 필터 계산
 import holidays from './holidays.json';
 import { rateOf } from './rate.mjs';
+import { byRooms, nearestRooms } from './rooms.mjs';
 export type Kind = '01' | '02'; // 01 숙소, 02 야영장
 
 export interface Goods {
@@ -328,8 +329,8 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
     out.push(r);
   }
   const by = {
-    date: (a: ForestResult, b: ForestResult) => a.first - b.first || b.total - a.total,
-    count: (a: ForestResult, b: ForestResult) => nearestRooms(b) - nearestRooms(a) || b.total - a.total,
+    date: (a: ForestResult, b: ForestResult) => a.first - b.first || byRooms(a, b),
+    count: byRooms,
     name: (a: ForestResult, b: ForestResult) => a.forest.name.localeCompare(b.forest.name, 'ko'),
     dist: (a: ForestResult, b: ForestResult) => (a.dist ?? 1e9) - (b.dist ?? 1e9),
     review: (a: ForestResult, b: ForestResult) => reviewTotal(b.forest) - reviewTotal(a.forest),
@@ -340,8 +341,7 @@ export function compute(status: Status, f: Filters, origin?: { lat: number; lng:
   return out.sort((a, b) => (b.total ? 1 : 0) - (a.total ? 1 : 0) || by(a, b));
 }
 
-// 화면의 큰 수: 가장 가까운 날의 빈 객실 수. 목록·정렬·지도·빠른 보기가 같이 쓴다(이슈 #103)
-export const nearestRooms = (r: Pick<ForestResult, 'total' | 'first' | 'hitDates'>) => (r.total ? r.hitDates.get(r.first)! : 0);
+export { byRooms, nearestRooms };
 
 /** 휴양림 한 곳을 목록과 같은 조건으로 계산한다. 휴양림을 고르는 조건(지역·운영·검색·내 휴양림·예약률)은 이미 고른 곳이라 뺀다 */
 export function forestResult(status: Status, forest: Forest, f: Filters): ForestResult {

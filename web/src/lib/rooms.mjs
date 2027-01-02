@@ -30,3 +30,8 @@ export function campNote(forest, start) {
   if (cells < CAMP_MIN) return null;
   return `${md(addDays(start, first))}~${md(addDays(start, last))} 야영장에 예약된 자리가 하나도 없어요. 운영 중인지 숲나들e에서 확인해 주세요.`;
 }
+
+/** 화면의 큰 수: 가장 가까운 날의 빈 객실 수 */
+export const nearestRooms = (r) => (r.total ? r.hitDates.get(r.first) : 0);
+/** 빈 객실 많은 순: 보이는 수가 먼저, 같으면 객실×날짜 합계. 목록·지도가 같이 쓴다(이슈 #103) */
+export const byRooms = (a, b) => nearestRooms(b) - nearestRooms(a) || b.total - a.total;
