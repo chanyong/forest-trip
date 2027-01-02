@@ -364,6 +364,9 @@ export default function App() {
         )}
         {status && filters && base && (
           <>
+            {forestId && !forest && (
+              <p className="hint" role="status">찾는 휴양림이 없어요. 아래 목록에서 다시 골라 주세요.</p>
+            )}
             <FavStrip status={status} favs={favs} weekend={weekendRange(base.from, base.to, 0)} onOpen={openForest} />
             <InstallBanner />
             <WeekendHead status={status} weekend={weekendRange(base.from, base.to, 0)} />
