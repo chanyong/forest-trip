@@ -7,3 +7,10 @@ export function previewRooms(goods, limit = ROOM_PREVIEW) {
   const sorted = [...goods].sort((a, b) => Number(!!b.fresh) - Number(!!a.fresh) || a.hits[0] - b.hits[0] || (a.goods?.kind ?? '').localeCompare(b.goods?.kind ?? '') || b.hits.length - a.hits.length);
   return { shown: sorted.slice(0, limit), more: Math.max(0, sorted.length - limit) };
 }
+
+/** 야영장 칸이 있는데 예약된 자리(완료·대기)가 하나도 없는가. 운영 여부는 자료로 알 수 없어 확인을 권한다 */
+export const noCampBooking = (forest) => {
+  const b = forest.booking?.['02'];
+  return !!b && b.we[1] + b.wd[1] > 0 && b.we[0] + b.wd[0] === 0;
+};
+export const CAMP_NOTE = '야영장은 예약된 자리가 하나도 없어요. 운영 중인지 숲나들e에서 확인해 주세요.';

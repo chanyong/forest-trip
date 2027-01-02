@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl, MAP_STYLE } from '../lib/maplibre';
 import {
   addDaysISO, dow, DOW, fmtWon, goodsPasses, isoOf, isOpen, isWeekendStay, kindName,
-  naverPlaceUrl, rateOf, weekendPriceOf, type Filters, type Forest, type Status,
+  naverPlaceUrl, rateOf, weekendPriceOf, type Filters, type Forest, type Kind, type Status,
 } from '../lib/data';
 import { policyInfo } from '../lib/policy.mjs';
 import { hasUniqueData } from '../lib/forest-pages.mjs';
@@ -10,6 +10,7 @@ import { homepageUrl, reserveUrl } from '../lib/reserve.mjs';
 import { cellKey, LEGEND } from '../lib/cell.mjs';
 import { hasFeedback, openFeedback } from '../lib/feedback';
 import { RoomGrid, type Cell } from './RoomGrid';
+import { CAMP_NOTE, noCampBooking } from '../lib/rooms.mjs';
 import { Reviews } from './Reviews';
 import { RateBars } from './Rate';
 
@@ -21,7 +22,7 @@ interface Props {
   fav: boolean;
   toggleFav: () => void;
   onAlert: () => void;
-  toRooms?: boolean; // 열자마자 객실 표 자리를 보여 준다
+  toRooms?: Kind; // 열자마자 그 시설의 객실 표 자리를 보여 준다
 }
 
 const fmtMD = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}(${DOW[dow(iso)]})`;
@@ -80,7 +81,7 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
 
   // 위의 머리 부분 여백(scrollPaddingTop)을 잡은 뒤에 옮긴다. 초점은 닫기 단추에 그대로 둔다
   useEffect(() => {
-    if (toRooms) panel.current?.querySelector('.legend')?.scrollIntoView({ block: 'start' });
+    if (toRooms) panel.current?.querySelector(toRooms === '02' ? '[data-kind="02"]' : '.legend')?.scrollIntoView({ block: 'start' });
   }, [f, toRooms]);
 
   useEffect(() => {
@@ -108,7 +109,9 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
 
   const noRooms = f.goods.length === 0; // 객실을 모으지 못한 곳(이슈 #103)
   const kinds = [...new Set(f.goods.map((g) => g.kind))].sort();
-  const openCount = f.goods.reduce((n, g) => n + [...g.s].filter((c) => c === 'A').length, 0);
+  // 가장 가까운 빈 날과 그날 객실 수(목록의 '빈 객실'과 같은 말, 이슈 #103)
+  const firstOpen = Math.min(...f.goods.map((g) => g.s.indexOf('A')).filter((i) => i >= 0));
+  const nearest = Number.isFinite(firstOpen) ? `${fmtMD(addDaysISO(start, firstOpen))} 빈 객실 ${f.goods.filter((g) => g.s[firstOpen] === 'A').length}개` : '예약가능한 날 없음';
   const matches = (g: Forest['goods'][number], i: number) => {
     if (!goodsPasses(g, filters)) return false;
     if (filters.weekend && !isWeekendStay(addDaysISO(start, i))) return false;
@@ -134,7 +137,7 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
             })}
             <div className="fsub">{f.addr || `${f.sidoName} · ${f.sigungu}`}</div>
             <div className="fsub">
-              {noRooms ? '' : `객실·사이트 ${f.goods.length}개 · 예약가능 ${openCount}건`}
+              {noRooms ? '' : `객실·사이트 ${f.goods.length}개 · ${nearest}`}
               {f.checkin ? `${noRooms ? '' : ' · '}입실 ${f.checkin}` : ''}{f.checkout ? ` · 퇴실 ${f.checkout}` : ''}
               {f.tel ? <> · <a href={`tel:${f.tel}`}>{f.tel}</a></> : null}
             </div>
@@ -167,8 +170,9 @@ export function ForestDrawer({ forest: f, status, filters, onClose, fav, toggleF
           {kinds.map((k) => {
             const list = f.goods.filter((g) => g.kind === k);
             return (
-              <section key={k} className="panel">
+              <section key={k} className="panel" data-kind={k}>
                 <div className="grid-tools"><b style={{ color: 'var(--ink)' }}>{kindName(k)}</b> {list.length}개 · 테두리 = 현재 검색 조건 충족</div>
+                {k === '02' && noCampBooking(f) && <p className="hint" style={{ margin: '0 14px 8px' }}>{CAMP_NOTE}</p>}
                 <RoomGrid forest={f} label={kindName(k)} list={list} cols={cols} start={start} matches={matches}
                   selected={selected} onSelect={select} onAlert={onAlert} />
               </section>

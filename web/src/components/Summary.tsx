@@ -10,7 +10,7 @@ interface Props {
 }
 
 // 찾는 칸 위의 한 줄: 이번 주말에 자리가 있는 휴양림 수. 비공식 고지를 같이 둔다
-export function WeekendHead({ status, weekend: { from, to } }: Pick<Props, 'status' | 'weekend'>) {
+export function WeekendHead({ status, weekend: { from, to }, cond, count }: Pick<Props, 'status' | 'weekend'> & { cond: string; count: number }) {
   const start = isoOf(status.start);
   const weekendForests = useMemo(() => {
     let weekendForests = 0;
@@ -27,8 +27,9 @@ export function WeekendHead({ status, weekend: { from, to } }: Pick<Props, 'stat
 
   return (
     <div className="hero">
-      <h2>{weekendForests > 0 ? <>이번 주말 <b>{weekendForests}곳</b>에 빈자리가 있어요</> : '전국 휴양림 빈자리를 찾아보세요'}</h2>
-      <p>{weekendForests > 0 && <>{fmtDate(from, false)}{from === to ? '' : `~${fmtDate(to, false)}`} 체크인 · </>}비공식 안내, 예약은 숲나들e에서</p>
+      {/* 조건을 걸면 제목도 결과를 따른다(이슈 #103) */}
+      <h2>{cond ? <>{cond}: <b>{count}곳</b></> : weekendForests > 0 ? <>이번 주말 <b>{weekendForests}곳</b>에 빈자리가 있어요</> : '전국 휴양림 빈자리를 찾아보세요'}</h2>
+      <p>{!cond && weekendForests > 0 && <>{fmtDate(from, false)}{from === to ? '' : `~${fmtDate(to, false)}`} 체크인 · </>}비공식 안내, 예약은 숲나들e에서</p>
     </div>
   );
 }

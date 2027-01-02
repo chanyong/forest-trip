@@ -59,6 +59,11 @@ export function GridView({ results, status, filters, onOpen }: Props) {
   // 줄 높이가 두 가지라, 줄 구성이 바뀌면 위치를 다시 잰다
   useLayoutEffect(() => v.measure(), [v, rows]);
 
+  // 아래로 내리면 휴양림 줄이 사라지므로, 붙어 있는 머리 칸에 지금 보는 휴양림 이름을 적는다(이슈 #103)
+  const y = v.scrollOffset ?? 0;
+  const topItem = y > 0 ? v.getVirtualItems().find((i) => i.end > y) : undefined;
+  const topName = topItem ? rows[topItem.index]?.r.forest.name : '';
+
   const template = `${NAME_W}px repeat(${cols.length}, ${CELL_W}px)`;
   const width = NAME_W + cols.length * CELL_W;
 
@@ -108,7 +113,7 @@ export function GridView({ results, status, filters, onOpen }: Props) {
         <div className="gscroll" ref={scroller}>
           <div style={{ width }}>
             <div className="ghead" style={{ gridTemplateColumns: template, width }}>
-              <div className="gname">휴양림 / 객실</div>
+              <div className={`gname${topName ? ' now' : ''}`}>{topName || '휴양림 / 객실'}</div>
               {cols.map((i) => {
                 const iso = addDaysISO(start, i);
                 const wd = dow(iso);

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { maplibregl, MAP_STYLE } from '../lib/maplibre';
 import { addDaysISO, byPrice, compactNum, fmtDate, fmtWon, isoOf, kindName, reviewTotal, type Filters, type ForestResult, type Status } from '../lib/data';
 import { Reviews } from './Reviews';
+import { MIN_REVIEWS } from '../lib/rank.mjs';
 import { RateBars } from './Rate';
 import { Price } from './Price';
 import { byWeekendRate } from '../lib/quick.mjs';
@@ -72,7 +73,7 @@ export function MapView({ results, status, filters, origin, onOpen, locate }: Pr
       const popup = new maplibregl.Popup({ offset: 16, closeButton: false }).setHTML(
         `<b>${esc(r.forest.name)}</b> <small>${esc(r.forest.type)}</small><br/>` +
         `<small>${esc(r.forest.sigungu)}</small>` +
-        (r.forest.naver ? ` <small>· 네이버 ${r.forest.naver.s ? '★' + r.forest.naver.s.toFixed(2) + ' ' : ''}리뷰 ${compactNum(r.forest.naver.v)}</small>` : '') + '<br/>' +
+        (r.forest.naver ? ` <small>· 네이버 ${r.forest.naver.s && r.forest.naver.v >= MIN_REVIEWS ? '★' + r.forest.naver.s.toFixed(2) + ' ' : ''}리뷰 ${compactNum(r.forest.naver.v)}</small>` : '') + '<br/>' +
         `가능 ${r.total}건 · 가장 가까운 날 ${first}` +
         (r.prices.length ? `<br/><small>${r.prices[0].from ? '조건에 맞는 객실 주말' : '주말 평균'} ${r.prices.map((p) => `${kindName(p.kind)} ${fmtWon(p.won)}${p.from ? '부터' : ''}`).join(' · ')}</small>` : '') +
         (r.rate.we != null ? `<br/><small>${r.rate.kind ? kindName(r.rate.kind) + ' ' : ''}예약률 주말 ${r.rate.we}% · 평일 ${r.rate.wd ?? '-'}%</small>` : ''),

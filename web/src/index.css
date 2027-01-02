@@ -1,4 +1,6 @@
 @import './lib/layout.css';
+/* 웹 글꼴이 늦게 와도 줄이 덜 밀리게, Windows 기본 글꼴의 크기를 맞춘 대체 글꼴(이슈 #103) */
+@font-face { font-family: 'Pretendard Fallback'; src: local('Malgun Gothic'); size-adjust: 88%; ascent-override: 108%; descent-override: 27%; line-gap-override: 0%; }
 :root {
   --bg: #f6f5f0;
   --surface: #ffffff;
@@ -81,7 +83,7 @@ html, body { margin: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, 'Pretendard Fallback', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -312,7 +314,8 @@ a.fname { text-decoration: none; }
 .cal-day.sel { outline: 2px solid var(--brand); outline-offset: 1px; }
 .cal-day .dn { font-size: 13px; font-weight: 600; }
 .cal-day .hn { font-size: 10px; color: var(--sun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-day .cv { font-size: 12px; font-weight: 700; color: var(--ink); }
+.cal-day .cv { font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+@media (max-width: 400px) { .cal-day .cv { font-size: 11px; letter-spacing: -0.03em; } }
 .cal-day .cv small { font-weight: 400; color: var(--ink-2); }
 .daylist { border-top: 1px solid var(--line); padding: 14px 16px; }
 .daylist h3 { margin: 0 0 10px; font-size: 16px; }
@@ -331,6 +334,7 @@ a.fname { text-decoration: none; }
 .ghead .gcell.hol { color: var(--sun); background: color-mix(in srgb, var(--sun) 8%, var(--surface)); }
 .gname { position: sticky; left: 0; z-index: 2; background: var(--surface); border-right: 1px solid var(--line); padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 28px; }
 .ghead .gname { z-index: 4; height: 40px; font-weight: 600; color: var(--ink-3); }
+.ghead .gname.now { display: block; line-height: 40px; color: var(--ink); font-weight: 700; }
 .gname.forest { font-weight: 700; background: var(--surface-2); font-size: 13px; }
 .gname.forest button { border: 0; background: none; padding: 0; font-weight: 700; }
 .grow-f { display: grid; background: var(--surface-2); }
@@ -602,6 +606,7 @@ footer .links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
   .frow:first-child > .dd .dd-btn { max-width: 100%; }
   .frow:first-child > .field.search { flex-shrink: 1; min-width: 60px; }
   .frow > .quick { margin: 0 0 0 auto; }
+  .filters .field.search input[type='search']::placeholder { letter-spacing: -0.04em; }
   .quick .quick-chips { flex-wrap: nowrap; gap: 4px; }
   .quick .chip { padding: 0 7px; font-size: 13px; }
   .filters + .changes { margin-top: 4px; }
@@ -753,3 +758,10 @@ main.wrap { padding-top: 16px; }
 .install .btn, .install .icon-btn { flex: none; }
 .install .icon-btn { cursor: pointer; color: var(--ink); }
 .mapside .hd small { display: block; white-space: nowrap; font-size: 11px; color: var(--ink-3); }
+
+/* 조건을 건 뒤 결과로 가는 단추(휴대폰만, 이슈 #103) */
+.chip.jump { display: none; }
+@media (max-width: 640px) { .chip.jump { display: inline-flex; align-items: center; margin: 4px 16px 0; border-color: var(--brand); color: var(--brand); font-weight: 700; } }
+/* 빈 객실 수와 객실×날짜 칸 수는 한 줄씩(이슈 #103) */
+.ftable td.c-count, .ftable td.c-count .num { white-space: nowrap; }
+@media (max-width: 640px) { .ftable td.c-count { gap: 4px; margin-right: 0; } .ftable td.c-count .fsub { font-size: 11.5px; } }
